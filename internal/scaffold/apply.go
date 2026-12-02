@@ -38,8 +38,13 @@ func publicOnlyFiles() []string {
 	return []string{"LICENSE", "NOTICE", ".github/workflows/scorecard.yml"}
 }
 
-// skipDirs are never touched: version control and build output.
-func skipDirs() []string { return []string{".git", "bin", ".cover"} }
+// SkipPaths are never touched and never copied from a template checkout:
+// version control, build output, and what the shared CI workflows leave in the
+// work tree (.jp is their tooling checkout, .go-ci-reports and coverage.out
+// their test reports).
+func SkipPaths() []string {
+	return []string{".git", "bin", ".cover", ".jp", ".go-ci-reports", "coverage.out"}
+}
 
 func jobKey() *regexp.Regexp { return regexp.MustCompile(`(?m)^ {2}([a-z][a-z0-9_-]*):\s*$`) }
 
@@ -211,7 +216,7 @@ func walkText(root string, edit func(path string, data []byte) []byte) error {
 		switch {
 		case err != nil:
 			return err
-		case entry.IsDir() && slices.Contains(skipDirs(), entry.Name()):
+		case entry.IsDir() && slices.Contains(SkipPaths(), entry.Name()):
 			return filepath.SkipDir
 		case entry.IsDir():
 			return nil

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -16,11 +17,19 @@ import (
 
 var _ ghrepo.Runner = (*recorder)(nil)
 
-type recorder struct{ calls []string }
+type recorder struct {
+	calls []string
+	// failOn makes any command starting with it fail.
+	failOn string
+}
 
 func (r *recorder) Run(_ context.Context, _ string, _ []byte, name string, args ...string) ([]byte, error) {
 	line := name + " " + strings.Join(args, " ")
 	r.calls = append(r.calls, line)
+
+	if r.failOn != "" && strings.HasPrefix(line, r.failOn) {
+		return nil, errors.New("exit status 128")
+	}
 
 	switch line {
 	case "gh api repos/tx0tx/retry/rulesets":
@@ -35,7 +44,11 @@ func (r *recorder) Run(_ context.Context, _ string, _ []byte, name string, args 
 func run(t *testing.T, args ...string) (string, *recorder, error) {
 	t.Helper()
 
-	rec := &recorder{}
+	return runWith(t, &recorder{}, args...)
+}
+
+func runWith(t *testing.T, rec *recorder, args ...string) (string, *recorder, error) {
+	t.Helper()
 
 	var out, errOut bytes.Buffer
 
@@ -76,6 +89,10 @@ func TestNewDryRun(t *testing.T) {
 				if strings.HasPrefix(call, "gh ") {
 					t.Errorf("dry run reached GitHub: %s", call)
 				}
+
+				if strings.HasPrefix(call, "git ") || strings.HasPrefix(call, "go ") {
+					t.Errorf("dry run ran a mutating command: %s", call)
+				}
 			}
 		})
 	}
@@ -115,6 +132,27 @@ func TestNewRealRunOrder(t *testing.T) {
 		}
 
 		last = found
+	}
+}
+
+func TestNewRealRunNeedsAGitIdentity(t *testing.T) {
+	t.Parallel()
+
+	rec := &recorder{failOn: "git var GIT_AUTHOR_IDENT"}
+
+	_, rec, err := runWith(t, rec, "new", "demo", "--public", "--template-dir", "../..")
+	if !errors.Is(err, newrepocli.ErrIdentity) {
+		t.Fatalf("err = %v, want ErrIdentity", err)
+	}
+
+	if !strings.Contains(err.Error(), "git config --global user.email") {
+		t.Errorf("err = %v, want it to say how to set an identity", err)
+	}
+
+	for _, call := range rec.calls {
+		if !strings.HasPrefix(call, "git var ") {
+			t.Errorf("ran %q after the identity check failed", call)
+		}
 	}
 }
 
@@ -161,8 +199,11 @@ func TestNewFetchesTheTemplateWhenNoLocalCopyIsGiven(t *testing.T) {
 		t.Fatal("expected the empty clone to fail scaffolding")
 	}
 
-	if len(rec.calls) == 0 || !strings.HasPrefix(rec.calls[0], "git clone --quiet --depth 1 https://github.com/tx0tx/template-go.git") {
-		t.Errorf("calls = %v, want a shallow clone of template-go first", rec.calls)
+	clone := "git clone --quiet --depth 1 https://github.com/tx0tx/template-go.git"
+	cloned := slices.ContainsFunc(rec.calls, func(call string) bool { return strings.HasPrefix(call, clone) })
+
+	if !cloned {
+		t.Errorf("calls = %v, want a shallow clone of template-go", rec.calls)
 	}
 }
 

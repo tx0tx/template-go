@@ -1,5 +1,7 @@
 /bin/
 /.cover/
+/.jp/
+/.go-ci-reports/
 /dist/
 /.codemogger/
 /.cachebro/
