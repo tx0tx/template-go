@@ -1,4 +1,6 @@
+.claude/settings.json
 .gitattributes
+.githooks/pre-push
 .github/CODEOWNERS
 .github/actionlint.yaml
 .github/workflows/ci.yml
@@ -15,6 +17,7 @@ Makefile
 NOTICE
 README.md
 cmd/demo/main.go
+docs/adrs/ADR-0001-starting-choices.md
 go.mod
 go.sum
 internal/cli/cli.go
@@ -37,3 +40,5 @@ internal/version/version.go
 internal/version/version_test.go
 release-please-config.json
 renovate.json
+tasks/lessons.md
+tasks/todo.md

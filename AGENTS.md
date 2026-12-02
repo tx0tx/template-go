@@ -2,7 +2,10 @@
 
 A Go repository generated from `tx0tx/template-go`. Use the Makefile; `make help` lists every target.
 
+- `make check` is the fast pre-push subset (tidy, lint, tests); `make hooks` runs it on every push.
 - `make ci` runs everything CI runs: tidy-check, generate-check, lint, cover, vuln, build.
+- `tasks/todo.md` starts with a dated "Where we are" section: update it when a step finishes. `tasks/lessons.md` records
+  rules learned from corrections. Decisions go in `docs/adrs/`.
 - `make test PKG=./internal/slug/...` runs one package. `make fmt` formats.
 - Tools (golangci-lint, govulncheck) are pinned in the Makefile and installed into `./bin`; never use ones from PATH.
 - `.golangci.yaml` is strict on purpose. Fix findings; a `//nolint:<linter> // <reason>` needs both.

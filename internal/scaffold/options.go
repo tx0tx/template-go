@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // Visibilities.
@@ -37,6 +38,9 @@ type Options struct {
 	Visibility Visibility
 	// Fuzz installs the nightly fuzz workflow.
 	Fuzz bool
+	// Date is stamped on the "Where we are" section of tasks/todo.md, as
+	// YYYY-MM-DD. Empty means today.
+	Date string
 }
 
 func namePattern() *regexp.Regexp { return regexp.MustCompile(`^[a-z][a-z0-9-]*$`) }
@@ -49,6 +53,10 @@ func (o Options) Normalize() (Options, error) {
 
 	if o.Module == "" {
 		o.Module = "github.com/" + defaultOwner + "/" + o.Name
+	}
+
+	if o.Date == "" {
+		o.Date = time.Now().Format(time.DateOnly)
 	}
 
 	if o.Visibility == "" {
