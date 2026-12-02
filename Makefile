@@ -31,6 +31,11 @@ GOVULNCHECK ?= $(LOCALBIN)/govulncheck-$(GOVULNCHECK_VERSION)
 # ci.yml passes the same number as coverage-min.
 COVER_MIN ?= 90
 
+# Reported by the version command; the release workflow injects the release tag.
+VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+COMMIT ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
+LDFLAGS := -X $(MODULE)/internal/version.version=$(VERSION) -X $(MODULE)/internal/version.commit=$(COMMIT)
+
 # Packages to test, lint or cover: `make test PKG=./internal/slug/...`.
 PKG ?= ./...
 
@@ -71,7 +76,7 @@ init: ## Rename the template: make init NAME=<repo> [MODULE=github.com/<owner>/<
 build: ## Compile every binary in cmd/ to bin/.
 	@for cmd in $(CMDS); do \
 		echo "go build -o bin/$$cmd ./cmd/$$cmd"; \
-		go build -trimpath -o "$(LOCALBIN)/$$cmd" "./cmd/$$cmd"; \
+		go build -trimpath -ldflags "$(LDFLAGS)" -o "$(LOCALBIN)/$$cmd" "./cmd/$$cmd"; \
 	done
 
 .PHONY: fmt
@@ -95,8 +100,10 @@ generate: ## Run go generate.
 	go generate ./...
 
 .PHONY: generate-check
-generate-check: generate ## Fail if regeneration changes any tracked file.
-	git diff --exit-code
+generate-check: ## Fail if go generate changes any file (uncommitted work is fine).
+	@state() { { git status --porcelain; git diff; } | cksum; }; \
+	before=$$(state); go generate ./...; after=$$(state); \
+	[ "$$before" = "$$after" ] || { echo "go generate changed files; run make generate and commit"; git status --short; exit 1; }
 
 ##@ Testing
 

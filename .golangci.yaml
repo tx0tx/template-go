@@ -259,6 +259,8 @@ linters:
       enforce-patterns:
         # Only configuration types: a forgotten field there is a silent default.
         - github\.com/tx0tx/template-go(/.+)?\.Config$
+      ignore-patterns:
+        - .*cobra\.Command$ # cobra commands are built from a few fields on purpose
     nilnil:
       detect-opposite: true
     unparam:

@@ -33,3 +33,40 @@ func TestMake(t *testing.T) {
 		})
 	}
 }
+
+func TestMakeOptions(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		in   string
+		opts []slug.Option
+		want string
+	}{
+		{name: "max length cuts at the limit", in: "hello world", opts: []slug.Option{slug.WithMaxLength(8)}, want: "hello-wo"},
+		{name: "max length never leaves a trailing hyphen", in: "hello world", opts: []slug.Option{slug.WithMaxLength(6)}, want: "hello"},
+		{name: "zero max length means no limit", in: "hello world", opts: []slug.Option{slug.WithMaxLength(0)}, want: "hello-world"},
+		{
+			name: "stop words are dropped case-insensitively",
+			in:   "The Cat and THE Hat",
+			opts: []slug.Option{slug.WithStopWords("the", "AND")},
+			want: "cat-hat",
+		},
+		{
+			name: "options combine",
+			in:   "The quick brown fox",
+			opts: []slug.Option{slug.WithStopWords("the"), slug.WithMaxLength(9)},
+			want: "quick-bro",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := slug.Make(tt.in, tt.opts...); got != tt.want {
+				t.Errorf("Make(%q) = %q, want %q", tt.in, got, tt.want)
+			}
+		})
+	}
+}

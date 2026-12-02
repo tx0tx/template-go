@@ -14,6 +14,18 @@ go install github.com/tx0tx/template-go/cmd/template-go@latest
 template-go "Hello, World"   # hello-world
 ```
 
+## Configuration
+
+Settings come from, highest priority first: command-line flags, environment variables
+(`TEMPLATE_GO_` prefix, nested keys joined by `_`, e.g. `TEMPLATE_GO_SLUG_MAX_LENGTH`), an optional
+`template-go.yaml` (in the working directory or `~/.config/template-go`, or the file named by
+`--config`), then the defaults in `internal/config`. Commands receive a typed `config.Config`; add a
+setting there with a `mapstructure` tag, a default and a check in `Validate`.
+
+```sh
+template-go --log-format json slug --max-length 12 "A long title here"
+```
+
 ## Development
 
 `make help` lists the targets. `make ci` runs everything CI runs: tidy-check, generate-check, lint,
