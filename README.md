@@ -1,11 +1,13 @@
 # template-go
 
 [![ci](https://github.com/tx0tx/template-go/actions/workflows/ci.yml/badge.svg)](https://github.com/tx0tx/template-go/actions/workflows/ci.yml)
+<!-- public-only:begin -->
 [![Go Reference](https://pkg.go.dev/badge/github.com/tx0tx/template-go.svg)](https://pkg.go.dev/github.com/tx0tx/template-go)
 [![release](https://img.shields.io/github/v/release/tx0tx/template-go?filter=v*&sort=semver)](https://github.com/tx0tx/template-go/releases)
 [![go](https://img.shields.io/github/go-mod/go-version/tx0tx/template-go)](go.mod)
 [![license](https://img.shields.io/github/license/tx0tx/template-go)](LICENSE)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/tx0tx/template-go/badge)](https://scorecard.dev/viewer/?uri=github.com/tx0tx/template-go)
+<!-- public-only:end -->
 
 A Go command-line program that turns text into a URL-safe slug. Replace this line with what the project does.
 
@@ -35,18 +37,35 @@ installed into `./bin`.
 <!-- template-only:begin -->
 ## Using this template
 
-1. On GitHub choose **Use this template**, then **Create a new repository** under `tx0tx`.
-2. Clone it and run `make init NAME=<repo>`; add `FUZZ=1` for the nightly fuzz workflow (off by default; fuzz tests still run their seed corpus under `make test`). Pass `MODULE=github.com/<owner>/<repo>` when the module
-   path is not `github.com/tx0tx/<repo>`. It renames the module, `cmd/` directory, badges, NOTICE and
-   release workflow, drops the template-only parts of the CI workflows, then deletes itself.
-3. Run `make ci`, edit the README hook line, and open a pull request.
+**Recommended: the generator.** It fetches this template's latest `main`, renames it, creates the
+repository, pushes it and applies the org standard (settings, branch ruleset, security features, the
+team grant that makes CODEOWNERS work):
 
-GitHub does not copy repository settings. On each new repository, also:
+```sh
+go run github.com/tx0tx/template-go/cmd/newrepo@latest new my-repo --stack go --public   # or --private
+go run github.com/tx0tx/template-go/cmd/newrepo@latest new my-repo --stack go --public --dry-run
+```
 
-- Create the `main` branch ruleset: pull request required, `ci-gate` as the only required check,
-  no force pushes or deletion.
-- Set the `APP_CLIENT_ID` variable and `APP_PRIVATE_KEY` secret for the release-please GitHub App
+`--dry-run` prints the file tree and every `gh`/`git` command and creates nothing. `new` refuses a
+repository that already has commits. Flags: `--fuzz` adds the nightly fuzz workflow (off by default;
+fuzz tests still run their seed corpus under `make test`), `--module`, `--org`, `--description`,
+`--team`. Stacks: `go` now; `node` and `proto` are placeholders until their templates exist.
+
+| | public | private |
+|---|---|---|
+| LICENSE, NOTICE, Scorecard workflow, README badges | yes | no |
+| `main` ruleset copied from `tx0tx/retry` | yes | no: rulesets need GitHub Team, so `ci-gate` stays advisory |
+| private vulnerability reporting, alerts | on | not set |
+
+**By hand:** use **Use this template** on GitHub, clone, and run
+`make init NAME=<repo> [MODULE=github.com/<owner>/<repo>] [VISIBILITY=private] [FUZZ=1]`. It runs the
+same Go code as the generator (`internal/scaffold`), then deletes everything only the template needs.
+GitHub does not copy repository settings, so also create the ruleset, turn on vulnerability reporting
+and grant the team access yourself.
+
+Either way, still needed by hand afterwards:
+
+- The `APP_CLIENT_ID` variable and `APP_PRIVATE_KEY` secret for the release-please GitHub App
   (without them release PRs are opened with `GITHUB_TOKEN` and get no CI).
-- Turn on private vulnerability reporting and Dependabot alerts.
-- Install the Renovate app.
+- The repository added to the Renovate app installation.
 <!-- template-only:end -->

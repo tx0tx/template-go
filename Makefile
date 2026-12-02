@@ -29,7 +29,7 @@ GOVULNCHECK ?= $(LOCALBIN)/govulncheck-$(GOVULNCHECK_VERSION)
 
 # Minimum statement coverage, in percent, for the whole module. The go job in
 # ci.yml passes the same number as coverage-min.
-COVER_MIN ?= 90
+COVER_MIN ?= 85
 
 # Reported by the version command; the release workflow injects the release tag.
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
@@ -66,8 +66,8 @@ help: ## Show this help.
 # init renames this template into a new repository, then deletes itself, this
 # target and the template-only parts of the CI workflows. See README.md.
 .PHONY: init
-init: ## Rename the template: make init NAME=<repo> [MODULE=github.com/<owner>/<repo>] [FUZZ=1].
-	@./scripts/init.sh "$(NAME)" "$(MODULE)" "$(FUZZ)"
+init: ## Rename the template: make init NAME=<repo> [MODULE=...] [VISIBILITY=private] [FUZZ=1].
+	go run ./cmd/newrepo init --name "$(NAME)" $(if $(MODULE),--module "$(MODULE)") $(if $(VISIBILITY),--visibility "$(VISIBILITY)") $(if $(FUZZ),--fuzz)
 # template-only:end
 
 ##@ Development

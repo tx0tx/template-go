@@ -1,0 +1,63 @@
+dry run: tx0tx/demo (public go)
+
+files:
+  .gitattributes
+  .github/CODEOWNERS
+  .github/actionlint.yaml
+  .github/workflows/ci.yml
+  .github/workflows/fuzz.yml
+  .github/workflows/pr.yml
+  .github/workflows/release.yml
+  .github/workflows/scorecard.yml
+  .gitignore
+  .golangci.yaml
+  .release-please-manifest.json
+  AGENTS.md
+  CLAUDE.md
+  LICENSE
+  Makefile
+  NOTICE
+  README.md
+  cmd/demo/main.go
+  go.mod
+  go.sum
+  internal/cli/cli.go
+  internal/cli/cli_test.go
+  internal/cli/pipeline.go
+  internal/cli/pipeline_internal_test.go
+  internal/cli/slug.go
+  internal/cli/version.go
+  internal/config/config.go
+  internal/config/config_test.go
+  internal/config/load.go
+  internal/logging/logging.go
+  internal/logging/logging_test.go
+  internal/slug/doc.go
+  internal/slug/example_test.go
+  internal/slug/fuzz_test.go
+  internal/slug/slug.go
+  internal/slug/slug_test.go
+  internal/version/version.go
+  internal/version/version_test.go
+  release-please-config.json
+  renovate.json
+
+GitHub commands:
+  # refuse if the repository already has commits
+  gh api repos/tx0tx/demo/commits?per_page=1
+  # create the repository and push the initial scaffold to main
+  gh repo create tx0tx/demo --public --source . --remote origin --push
+  # repository settings
+  gh api -X PATCH repos/tx0tx/demo -F delete_branch_on_merge=true -F has_wiki=false -F has_projects=false --silent
+  # repository settings
+  gh api -X PUT repos/tx0tx/demo/actions/permissions -F enabled=true -f allowed_actions=all -F sha_pinning_required=true --silent
+  # read the main ruleset from tx0tx/retry
+  gh api repos/tx0tx/retry/rulesets
+  # recreate it, without server-assigned fields
+  gh api -X POST repos/tx0tx/demo/rulesets --input -
+  # turn on private-vulnerability-reporting
+  gh api -X PUT repos/tx0tx/demo/private-vulnerability-reporting --silent
+  # turn on vulnerability-alerts
+  gh api -X PUT repos/tx0tx/demo/vulnerability-alerts --silent
+  # grant the team write access (CODEOWNERS needs it)
+  gh api -X PUT orgs/tx0tx/teams/kaixo/repos/tx0tx/demo -f permission=push

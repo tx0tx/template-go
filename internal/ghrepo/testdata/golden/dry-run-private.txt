@@ -1,0 +1,12 @@
+  # refuse if the repository already has commits
+  gh api repos/tx0tx/demo/commits?per_page=1
+  # create the repository and push the initial scaffold to main
+  gh repo create tx0tx/demo --private --source . --remote origin --push --description A demo
+  # repository settings
+  gh api -X PATCH repos/tx0tx/demo -F delete_branch_on_merge=true -F has_wiki=false -F has_projects=false --silent
+  # repository settings
+  gh api -X PUT repos/tx0tx/demo/actions/permissions -F enabled=true -f allowed_actions=all -F sha_pinning_required=true --silent
+note: private repository: no branch ruleset was created (rulesets on private repositories need GitHub Team);
+      ci-gate stays advisory until the plan allows a ruleset.
+  # grant the team write access (CODEOWNERS needs it)
+  gh api -X PUT orgs/tx0tx/teams/kaixo/repos/tx0tx/demo -f permission=push
