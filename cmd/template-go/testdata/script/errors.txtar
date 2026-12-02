@@ -1,0 +1,13 @@
+# an invalid setting is a usage error, exit code 2, naming the key
+env TEMPLATE_GO_LOG_LEVEL=loud
+! exec template-go slug x
+stderr 'log.level'
+
+# a missing config file named on the command line is an error
+env TEMPLATE_GO_LOG_LEVEL=
+! exec template-go --config absent.yaml slug x
+stderr 'config'
+
+# an unknown command is an error
+! exec template-go nope
+stderr 'unknown command'

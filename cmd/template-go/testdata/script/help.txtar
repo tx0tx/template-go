@@ -1,0 +1,11 @@
+# --help lists the commands and the global flags
+exec template-go --help
+stdout 'slug'
+stdout 'version'
+stdout '--log-level'
+! stderr .
+
+# a subcommand has its own help
+exec template-go slug --help
+stdout '--max-length'
+stdout '--stop-word'

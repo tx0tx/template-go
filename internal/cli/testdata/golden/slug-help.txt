@@ -1,0 +1,15 @@
+Print the slug of the arguments, or of each line of standard input
+
+Usage:
+  template-go slug [text...] [flags]
+
+Flags:
+  -h, --help                    help for slug
+      --max-length int          cut each slug to at most this many bytes (0 means no limit)
+      --slug-timeout duration   stop after this long (0 means no limit)
+      --stop-word strings       drop this word from every slug; repeatable
+
+Global Flags:
+      --config string       config file (default: template-go.yaml in . or the user config directory)
+      --log-format string   log format: text or json (default "text")
+      --log-level string    log level: debug, info, warn or error (default "info")

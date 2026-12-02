@@ -10,6 +10,7 @@ import (
 
 	"github.com/tx0tx/template-go/internal/cli"
 	"github.com/tx0tx/template-go/internal/config"
+	"github.com/tx0tx/template-go/internal/golden"
 )
 
 type result struct {
@@ -155,4 +156,11 @@ func TestPrecedence(t *testing.T) {
 			t.Errorf("got %+v", got)
 		}
 	})
+}
+
+func TestHelpGolden(t *testing.T) {
+	t.Parallel()
+
+	golden.Assert(t, "help.txt", []byte(execute(t.Context(), "", "--help").out))
+	golden.Assert(t, "slug-help.txt", []byte(execute(t.Context(), "", "slug", "--help").out))
 }

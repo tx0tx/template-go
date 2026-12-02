@@ -304,6 +304,20 @@ linters:
     # --- Architecture and dependencies ---
     depguard:
       rules:
+        allowlist:
+          # Imports are an allowlist: the standard library, the org, and the
+          # approved third-party modules. A new dependency is a decision, so it
+          # is added here in the same change that adds it to go.mod.
+          list-mode: strict
+          files: [$all]
+          allow:
+            - $gostd
+            - github.com/tx0tx
+            - github.com/spf13/cobra
+            - github.com/spf13/viper
+            - github.com/go-viper/mapstructure/v2
+            - golang.org/x/sync
+            - github.com/rogpeppe/go-internal/testscript
         everywhere:
           list-mode: lax
           files: [$all]
@@ -417,6 +431,8 @@ linters:
           msg: write through log/slog or an explicit io.Writer, not stdout
         - pattern: ^time\.Sleep$
           msg: synchronise with channels, contexts or timers instead of sleeping
+        - pattern: ^viper\.(Get[A-Za-z]*|Set[A-Za-z]*|Bind[A-Za-z]*|AutomaticEnv|ReadInConfig|Unmarshal[A-Za-z]*|AddConfigPath|IsSet|AllSettings|AllKeys|MergeInConfig|WatchConfig)$
+          msg: use a viper.New() instance, and only in internal/config and the root command; commands read the typed config.Config
 
     # --- Testing ---
     paralleltest:
@@ -456,6 +472,10 @@ linters:
       # Tests may be long, repeat literals and fixtures, and build throwaway errors.
       - path: _test\.go$
         linters: [funlen, dupl, goconst, err113, mnd, maintidx, varnamelen, wrapcheck, exhaustruct_v5, gocognit]
+      # main may write to the terminal: it is the one place that owns stdout and stderr.
+      - path: cmd/.*/main\.go$
+        linters: [forbidigo]
+        text: fmt\.Print
       # time.Sleep is banned in tests only; production code may need a real delay.
       - path-except: _test\.go$
         linters: [forbidigo]
@@ -482,12 +502,13 @@ formatters:
       module-path: github.com/tx0tx/template-go
     goimports:
       local-prefixes:
-        - github.com/tx0tx/template-go
+        - github.com/tx0tx
     gci:
+      # Three import groups: standard library, third party, then the org.
       sections:
         - standard
         - default
-        - prefix(github.com/tx0tx/template-go)
+        - prefix(github.com/tx0tx)
       custom-order: true
     golines:
       max-len: 140

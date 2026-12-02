@@ -13,7 +13,14 @@ AGENTS.md
 CLAUDE.md
 Makefile
 README.md
+cmd/demo/integration_test.go
 cmd/demo/main.go
+cmd/demo/main_test.go
+cmd/demo/testdata/script/config.txtar
+cmd/demo/testdata/script/errors.txtar
+cmd/demo/testdata/script/help.txtar
+cmd/demo/testdata/script/slug.txtar
+cmd/demo/testdata/script/version.txtar
 docs/adrs/ADR-0001-starting-choices.md
 go.mod
 go.sum
@@ -22,6 +29,8 @@ internal/cli/cli_test.go
 internal/cli/pipeline.go
 internal/cli/pipeline_internal_test.go
 internal/cli/slug.go
+internal/cli/testdata/golden/help.txt
+internal/cli/testdata/golden/slug-help.txt
 internal/cli/version.go
 internal/config/config.go
 internal/config/config_test.go

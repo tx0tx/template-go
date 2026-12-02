@@ -83,7 +83,14 @@ func TestNewDryRun(t *testing.T) {
 				t.Fatalf("new --dry-run: %v", err)
 			}
 
-			golden.Assert(t, "new-dry-run-"+tt.name+".txt", []byte(out))
+			// The file tree changes with every template change and is golden-tested in
+			// internal/scaffold; here the tree only has to be printed, and the commands are exact.
+			tree, commands, found := strings.Cut(out, "\nGitHub commands:\n")
+			if !found || !strings.Contains(tree, "  .github/CODEOWNERS\n") || !strings.Contains(tree, "  cmd/demo/main.go\n") {
+				t.Fatalf("dry run did not print the tree and the commands:\n%s", out)
+			}
+
+			golden.Assert(t, "new-dry-run-"+tt.name+".txt", []byte(commands))
 
 			for _, call := range rec.calls {
 				if strings.HasPrefix(call, "gh ") {

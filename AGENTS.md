@@ -6,7 +6,10 @@ A Go repository generated from `tx0tx/template-go`. Use the Makefile; `make help
 - `make ci` runs everything CI runs: tidy-check, generate-check, lint, cover, vuln, build.
 - `tasks/todo.md` starts with a dated "Where we are" section: update it when a step finishes. `tasks/lessons.md` records
   rules learned from corrections. Decisions go in `docs/adrs/`.
-- `make test PKG=./internal/slug/...` runs one package. `make fmt` formats.
+- `make test PKG=./internal/slug/...` runs one package. `make fmt` formats. `make test-integration` runs the `integration`-tagged tests.
+- `make bench` runs the benchmarks; `make bench-compare` compares them with `main` using benchstat.
+- Tests: external `_test` packages, table-driven, `t.Parallel()`, `t.Context()`, no `time.Sleep`. CLI behavior is tested
+  end to end with testscript (`cmd/*/testdata/script/*.txtar`); golden files use `internal/golden` (`go test -update`).
 - Tools (golangci-lint, govulncheck) are pinned in the Makefile and installed into `./bin`; never use ones from PATH.
 - `.golangci.yaml` is strict on purpose. Fix findings; a `//nolint:<linter> // <reason>` needs both.
 - Commits are conventional (`feat:`, `fix:`, `chore:` ...); release-please reads them. Open a PR; never push to `main`.
