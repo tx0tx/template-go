@@ -1,0 +1,28 @@
+# defaults: no limit
+exec template-go slug abcdefghij
+stdout '^abcdefghij\n$'
+
+# a config file
+exec template-go --config cfg.yaml slug abcdefghij
+stdout '^abc\n$'
+
+# the environment beats the file, nested keys use underscores
+env TEMPLATE_GO_SLUG_MAX_LENGTH=5
+exec template-go --config cfg.yaml slug abcdefghij
+stdout '^abcde\n$'
+
+# a flag beats the environment
+exec template-go --config cfg.yaml slug --max-length 7 abcdefghij
+stdout '^abcdefg\n$'
+
+# a config file in the working directory is found by name
+env TEMPLATE_GO_SLUG_MAX_LENGTH=
+exec template-go slug abcdefghij
+stdout '^abcdefghij\n$'
+cp cfg.yaml template-go.yaml
+exec template-go slug abcdefghij
+stdout '^abc\n$'
+
+-- cfg.yaml --
+slug:
+  max_length: 3

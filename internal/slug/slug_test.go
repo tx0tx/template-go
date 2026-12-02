@@ -70,3 +70,11 @@ func TestMakeOptions(t *testing.T) {
 		})
 	}
 }
+
+func BenchmarkMake(b *testing.B) {
+	const text = "The Quick, Brown Fox Jumps Over The Lazy Dog 12345"
+
+	for b.Loop() {
+		slug.Make(text, slug.WithStopWords("the"), slug.WithMaxLength(32))
+	}
+}

@@ -1,0 +1,19 @@
+# arguments are joined and slugged
+exec template-go slug Hello, 'World!'
+stdout '^hello-world\n$'
+
+# standard input is slugged line by line
+stdin lines.txt
+exec template-go slug
+cmp stdout want-lines.txt
+
+# flags shape the result
+exec template-go slug --max-length 7 --stop-word the 'The quick brown fox'
+stdout '^quick-b\n$'
+
+-- lines.txt --
+First Line
+second, line!
+-- want-lines.txt --
+first-line
+second-line
