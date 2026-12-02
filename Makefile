@@ -61,8 +61,8 @@ help: ## Show this help.
 # init renames this template into a new repository, then deletes itself, this
 # target and the template-only parts of the CI workflows. See README.md.
 .PHONY: init
-init: ## Rename the template: make init NAME=<repo> [MODULE=github.com/<owner>/<repo>].
-	@./scripts/init.sh "$(NAME)" "$(MODULE)"
+init: ## Rename the template: make init NAME=<repo> [MODULE=github.com/<owner>/<repo>] [FUZZ=1].
+	@./scripts/init.sh "$(NAME)" "$(MODULE)" "$(FUZZ)"
 # template-only:end
 
 ##@ Development

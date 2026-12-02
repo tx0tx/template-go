@@ -6,11 +6,12 @@ set -euo pipefail
 
 name="${1:-}"
 module="${2:-}"
+fuzz="${3:-}" # 1 adds the nightly fuzz workflow
 old_module="github.com/tx0tx/template-go"
 old_name="template-go"
 
 if [[ ! "$name" =~ ^[a-z][a-z0-9-]*$ ]]; then
-	echo "usage: make init NAME=<repo> [MODULE=github.com/<owner>/<repo>]" >&2
+	echo "usage: make init NAME=<repo> [MODULE=github.com/<owner>/<repo>] [FUZZ=1]" >&2
 	echo "NAME must be lower-case letters, digits and hyphens, starting with a letter." >&2
 	exit 2
 fi
@@ -31,6 +32,12 @@ strip_template_only .github/workflows/ci.yml
 sed -i.bak 's/, template\]/]/' .github/workflows/ci.yml && rm .github/workflows/ci.yml.bak
 rm .github/workflows/template.yml
 
+# The nightly fuzz workflow is opt-in: FUZZ=1 installs it, otherwise it is dropped.
+if [[ "$fuzz" == "1" ]]; then
+	cp optional/fuzz.yml .github/workflows/fuzz.yml
+fi
+rm -r optional
+
 # The README's "Using this template" section is for the template itself.
 strip_template_only README.md
 
@@ -41,10 +48,6 @@ for f in $files; do
 done
 
 git mv "cmd/$old_name" "cmd/$name" 2>/dev/null || mv "cmd/$old_name" "cmd/$name"
-
-# doc.go's package name follows the repository name.
-pkg="${name//-/}"
-sed -i.bak "s/^package templatego\$/package $pkg/; s/Package templatego/Package $pkg/" doc.go && rm doc.go.bak
 
 rm scripts/init.sh
 rmdir scripts 2>/dev/null || true
