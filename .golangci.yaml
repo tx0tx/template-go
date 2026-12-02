@@ -1,0 +1,495 @@
+# golangci-lint v2 configuration for template-go.
+#
+# Policy: every linter the pinned binary ships is enabled and tuned, grouped
+# by the domain it protects. The few that stay off are listed under `disable`
+# with the reason. Run through `make lint`; never suppress a finding without
+# `//nolint:<linter> // <reason>`.
+version: "2"
+
+run:
+  timeout: 5m
+  tests: true # lint _test.go files too
+  allow-parallel-runners: true # editor and make can lint at the same time
+  modules-download-mode: readonly # linting must never change go.mod or go.sum
+
+issues:
+  max-issues-per-linter: 0 # 0 = report every issue, no truncation
+  max-same-issues: 0 # 0 = report every duplicate of the same issue
+
+linters:
+  default: none
+  enable:
+    # --- Core static analysis ---
+    - govet # the go vet passes: printf args, struct tags, copylocks, shadowing, ...
+    - staticcheck # staticcheck, stylecheck and gosimple rule sets (SA, ST, S, QF)
+    - unused # unused constants, variables, functions and types
+    - ineffassign # assignments to existing variables that are never read
+    - wastedassign # assignments whose value is overwritten before use
+    - gocritic # broad diagnostic, style and performance checker
+    - revive # configurable golint successor; rule set tuned below
+
+    # --- Error handling ---
+    - errcheck # unchecked error returns, including blank and type assertions
+    - errorlint # == and type switches on errors that break wrapping; wants errors.Is/As
+    - errname # sentinel errors named ErrXxx, error types named XxxError
+    - errchkjson # types handed to encoding/json that cannot be encoded
+    - err113 # no ad-hoc errors.New/fmt.Errorf comparisons; use sentinels
+    - wrapcheck # errors from other packages must be wrapped with context
+    - nilerr # returning nil after finding err != nil
+    - nilnesserr # checking one err but returning a different, nil one
+    - nilnil # returning (nil, nil): no value and no error
+
+    # --- Correctness and bug detection ---
+    - asasalint # passing []any as a single any to a variadic function
+    - bidichk # invisible bidirectional unicode that hides code (trojan source)
+    - copyloopvar # redundant loop-variable copies left over from before Go 1.22
+    - durationcheck # multiplying two time.Duration values
+    - embeddedstructfieldcheck # embedded fields first in a struct, separated by a blank line
+    - exhaustive # switch on an enum must cover every value
+    - exhaustruct_v5 # struct literals must set every field (scoped to domain types below)
+    - forcetypeassert # x.(T) without the comma-ok check
+    - gochecksumtype # exhaustive type switches over sealed "sum type" interfaces
+    - iotamixing # iota mixed with explicit values in one const block
+    - makezero # append to a slice made with a non-zero length
+    - mirror # bytes/strings mirror misuse, e.g. Write([]byte(s)) vs WriteString(s)
+    - musttag # structs passed to (un)marshal must have field tags
+    - nosprintfhostport # host:port built with Sprintf instead of net.JoinHostPort
+    - reassign # reassigning another package's variables (io.EOF = ...)
+    - recvcheck # mixing pointer and value receivers on one type
+    - unparam # function parameters and results that never vary or are unused
+
+    # --- Context ---
+    - containedctx # context.Context stored in a struct field
+    - contextcheck # calling with a fresh context when one was passed in
+    - fatcontext # contexts that grow by being rewrapped inside loops
+    - noctx # net/http, database/sql, exec and net calls that ignore context
+
+    # --- Security ---
+    - gosec # injection, weak crypto, file permissions, hardcoded credentials, ...
+
+    # --- Resources, HTTP and SQL ---
+    - bodyclose # HTTP response bodies that are never closed
+    - canonicalheader # non-canonical header names in http.Header calls
+    - rowserrcheck # sql.Rows iterated without checking Rows.Err
+    - sqlclosecheck # sql.Rows/Stmt and pgx rows that are never closed
+    - unqueryvet # SELECT * in SQL strings and builders
+    - arangolint # ArangoDB client misuse (cluster storage profile)
+    - clickhouselint # ClickHouse native driver misuse; reports nothing until a package imports the driver
+
+    # --- Performance ---
+    - perfsprint # fmt.Sprintf where strconv, concatenation or errors.New is faster
+    - prealloc # slices that could be allocated with a known capacity
+
+    # --- Modern Go ---
+    - exptostd # golang.org/x/exp functions that now exist in the standard library
+    - intrange # counting for loops that can be `for i := range n`
+    - modernize # newer language and library features (min/max, slices, maps, any)
+    - usestdlibvars # literals that duplicate stdlib constants (http.MethodGet, ...)
+
+    # --- Complexity and size ---
+    - cyclop # cyclomatic complexity per function and package average
+    - gocyclo # cyclomatic complexity per function
+    - gocognit # cognitive complexity: how hard a function is to follow
+    - funlen # function length in lines and statements
+    - nestif # deeply nested if statements
+    - maintidx # maintainability index per function
+    - interfacebloat # interfaces with too many methods
+    - dupl # duplicated code fragments
+    - lll # line length
+
+    # --- Architecture and dependencies ---
+    - depguard # import rules: banned packages, and stdlib-only for the root module
+    - gomodguard_v2 # blocked modules, each with its approved replacement
+    - gomoddirectives # replace, retract and exclude directives in go.mod
+    - gochecknoglobals # no mutable package-level variables
+    - gochecknoinits # no init functions
+    - iface # interface pollution: unused, identical or opaque interfaces
+    - ireturn # accept interfaces, return concrete types
+
+    # --- Naming ---
+    - asciicheck # identifiers with non-ASCII characters
+    - goprintffuncname # printf-style functions must end in f
+    - importas # one fixed alias per aliased import
+    - inamedparam # interface method parameters must be named
+    - predeclared # shadowing predeclared identifiers (len, new, error, ...)
+    - varnamelen # variable name length must fit how far the variable travels
+
+    # --- Constants and magic values ---
+    - goconst # repeated string literals that should be constants
+    - mnd # magic numbers that should be named constants
+
+    # --- Declarations, layout and whitespace ---
+    - decorder # declaration order within a file: const, var, type, func
+    - funcorder # constructors after their type, exported methods before unexported
+    - grouper # how import, const, var and type declarations are grouped
+    - dogsled # too many blank identifiers in one assignment (_, _, _, x)
+    - nakedret # naked returns
+    - nonamedreturns # named return values
+    - nlreturn # blank line before return, break and continue
+    - whitespace # leading and trailing blank lines in blocks
+    - wsl_v5 # blank-line rules that separate logical steps
+    - unconvert # type conversions that do nothing
+
+    # --- Comments and documentation ---
+    - godoclint # godoc conventions: comments start with the symbol name, ...
+    - godot # comments end with a period
+    - godox # FIXME/BUG/HACK markers left in code
+    - dupword # accidentally repeated words ("the the")
+    - misspell # common English misspellings
+    - goheader # file header matches the configured template (none configured yet)
+
+    # --- Struct tags ---
+    - tagalign # struct tags aligned and in a fixed key order
+    - tagliatelle # struct tag name casing (json and yaml snake_case)
+
+    # --- Directives ---
+    - gocheckcompilerdirectives # malformed //go: compiler directives
+    - nolintlint # //nolint must name a linter, give a reason, and be needed
+    - forbidigo # banned identifiers: print debugging and time.Sleep in tests
+
+    # --- Testing ---
+    - paralleltest # tests and subtests must call t.Parallel
+    - tparallel # t.Parallel used inconsistently between a test and its subtests
+    - testpackage # tests live in an external _test package
+    - thelper # test helpers call t.Helper and take t first
+    - usetesting # t.Context, t.TempDir, t.Setenv instead of hand-rolled equivalents
+    - testableexamples # Example functions must have an Output comment
+    - testifylint # testify misuse (only applies if testify is ever adopted)
+    - ginkgolinter # ginkgo/gomega misuse (only applies if ginkgo is ever adopted)
+
+    # --- Logging, metrics and tracing ---
+    - sloglint # one consistent log/slog style
+    - loggercheck # odd or malformed key-value pairs passed to loggers
+    - zerologlint # zerolog events never sent (only applies if zerolog is adopted)
+    - promlinter # Prometheus metric naming
+    - spancheck # OpenTelemetry spans that are never ended or never record errors
+
+    # --- Protobuf ---
+    - protogetter # read proto fields through nil-safe getters
+
+    # --- Internationalisation ---
+    - gosmopolitan # time.Local and locale-specific assumptions
+
+  disable:
+    - noinlineerr # bans `if err := f(); err != nil`, which is idiomatic Go and used throughout
+    - wsl # deprecated; replaced by wsl_v5 above
+
+  settings:
+    # --- Observability ---
+    spancheck:
+      # The default checks only that a span is ended. The observability rule also
+      # requires errors recorded on the span and its status set.
+      checks:
+        - end
+        - record-error
+        - set-status
+
+    # --- Core static analysis ---
+    govet:
+      enable-all: true
+      disable:
+        - fieldalignment # reorders struct fields for bytes at the cost of readability
+    staticcheck:
+      checks: [all]
+    gocritic:
+      enabled-tags: [diagnostic, style, performance, opinionated]
+      disabled-checks:
+        - whyNoLint # nolintlint already requires a reason
+    revive:
+      rules:
+        # golint defaults
+        - name: blank-imports
+        - name: context-as-argument
+        - name: context-keys-type
+        - name: dot-imports
+        - name: empty-block
+        - name: error-naming
+        - name: error-return
+        - name: error-strings
+        - name: errorf
+        - name: exported
+        - name: increment-decrement
+        - name: indent-error-flow
+        - name: package-comments
+        - name: range
+        - name: receiver-naming
+        - name: redefines-builtin-id
+        - name: superfluous-else
+        - name: time-naming
+        - name: unexported-return
+        - name: unreachable-code
+        - name: unused-parameter
+        - name: var-declaration
+        - name: var-naming
+        # extras
+        - name: atomic
+        - name: bare-return
+        - name: confusing-results
+        - name: constant-logical-expr
+        - name: datarace
+        - name: defer
+        - name: early-return
+        - name: identical-branches
+        - name: import-shadowing
+        - name: string-of-int
+        - name: struct-tag
+        - name: time-equal
+        - name: unnecessary-stmt
+        - name: unused-receiver
+        - name: use-any
+        - name: waitgroup-by-value
+
+    # --- Error handling ---
+    errcheck:
+      check-type-assertions: true
+      check-blank: true
+    errorlint:
+      errorf: true
+      asserts: true
+      comparison: true
+    wrapcheck:
+      ignore-package-globs:
+        - github.com/tx0tx/template-go # our own packages already add context
+        - github.com/tx0tx/template-go/*
+
+    # --- Correctness ---
+    exhaustive:
+      default-signifies-exhaustive: false # a default case does not excuse a missing value
+    exhaustruct_v5:
+      enforce-patterns:
+        # Only configuration types: a forgotten field there is a silent default.
+        - github\.com/tx0tx/template-go(/.+)?\.Config$
+    nilnil:
+      detect-opposite: true
+    unparam:
+      check-exported: false
+
+    # --- Security ---
+    gosec:
+      severity: low
+      confidence: low
+
+    # --- Performance ---
+    prealloc:
+      simple: true
+      range-loops: true
+      for-loops: true
+
+    # --- Complexity and size ---
+    cyclop:
+      max-complexity: 15
+      package-average: 8
+    gocyclo:
+      min-complexity: 15
+    gocognit:
+      min-complexity: 20
+    funlen:
+      lines: 80
+      statements: 50
+      ignore-comments: true
+    nestif:
+      min-complexity: 4
+    maintidx:
+      under: 20
+    interfacebloat:
+      max: 8
+    dupl:
+      threshold: 150
+    lll:
+      line-length: 140
+      tab-width: 4
+
+    # --- Architecture and dependencies ---
+    depguard:
+      rules:
+        everywhere:
+          list-mode: lax
+          files: [$all]
+          deny:
+            - pkg: github.com/pkg/errors
+              desc: use the standard errors package and fmt.Errorf with %w
+            - pkg: io/ioutil
+              desc: deprecated; use io and os
+            - pkg: github.com/lib/pq
+              desc: use github.com/jackc/pgx/v5
+            - pkg: math/rand$
+              desc: use math/rand/v2, or crypto/rand for anything security-related
+    gomodguard_v2:
+      blocked:
+        - module: github.com/pkg/errors
+          recommendations: [errors, fmt]
+          reason: the standard library wraps errors since Go 1.13
+        - module: github.com/lib/pq
+          recommendations: [github.com/jackc/pgx/v5]
+          reason: pgx is the project's Postgres driver
+    gomoddirectives:
+      replace-local: false
+      exclude-forbidden: true
+      retract-allow-no-explanation: false
+    iface:
+      # `unused` is left out on purpose: it only sees uses inside the defining
+      # package, so it reports (and --fix deletes) exported interfaces
+      # that exist to be implemented and consumed elsewhere.
+      enable: [identical, opaque]
+    ireturn:
+      allow: [anon, error, empty, stdlib, generic]
+
+    # --- Naming ---
+    importas:
+      no-unaliased: true
+    varnamelen:
+      max-distance: 12 # lines a short name may live across
+      min-name-length: 3
+      check-receiver: false
+      check-return: true
+      ignore-type-assert-ok: true
+      ignore-map-index-ok: true
+      ignore-chan-recv-ok: true
+      ignore-names: [id, ok, tt, tx, db, wg, mu, fn, to, op]
+      ignore-decls:
+        - t *testing.T
+        - b *testing.B
+        - w http.ResponseWriter
+        - r *http.Request
+        - i int
+        - n int
+
+    # --- Constants and magic values ---
+    goconst:
+      min-len: 3
+      min-occurrences: 3
+    mnd:
+      checks: [argument, case, condition, operation, return, assign]
+      ignored-numbers: ["0", "1", "2"]
+
+    # --- Declarations, layout and whitespace ---
+    decorder:
+      dec-order: [const, var, type, func]
+      disable-dec-order-check: false
+      disable-init-func-first-check: false
+      disable-dec-num-check: true # several type or const blocks per file are fine
+    funcorder:
+      constructor: true
+      struct-method: true
+    grouper:
+      import-require-single-import: true
+    dogsled:
+      max-blank-identifiers: 2
+    nakedret:
+      max-func-lines: 0 # no naked returns at all
+    nlreturn:
+      block-size: 2 # a return may follow a single statement without a blank line
+    whitespace:
+      multi-if: false
+      multi-func: false
+
+    # --- Comments and documentation ---
+    godot:
+      scope: declarations
+      capital: false
+    godox:
+      keywords: [FIXME, BUG, HACK, XXX] # TODO is allowed when it names an owner or ticket
+    misspell:
+      locale: US
+
+    # --- Struct tags ---
+    tagalign:
+      align: true
+      sort: true
+      order: [json, yaml, db]
+    tagliatelle:
+      case:
+        rules:
+          json: snake
+          yaml: snake
+
+    # --- Directives ---
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+      allow-unused: false
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: ^(fmt\.Print(|f|ln)|print|println)$
+          msg: write through log/slog or an explicit io.Writer, not stdout
+        - pattern: ^time\.Sleep$
+          msg: synchronise with channels, contexts or timers instead of sleeping
+
+    # --- Testing ---
+    paralleltest:
+      ignore-missing: false
+      ignore-missing-subtests: false
+    thelper:
+      test:
+        first: true
+        name: true
+        begin: true
+    usetesting:
+      os-temp-dir: true
+      context-background: true
+      context-todo: true
+
+    # --- Logging ---
+    sloglint:
+      no-mixed-args: true # do not mix key-value pairs with slog.Attr
+      static-msg: true # messages are constants; variable data goes in attributes
+      key-naming-case: snake
+      context: scope # use the *Context methods whenever a context is in scope
+      no-global: all # no slog.Info on the default logger; inject one
+    loggercheck:
+      slog: true
+      require-string-key: true
+      no-printf-like: true
+
+    # --- Protobuf ---
+    protogetter:
+      skip-any-generated: true
+      replace-first-arg-in-append: true
+
+  exclusions:
+    generated: strict # skip only files carrying the standard generated-code header
+    presets: [] # no blanket presets; every exclusion is listed here
+    rules:
+      # Tests may be long, repeat literals and fixtures, and build throwaway errors.
+      - path: _test\.go$
+        linters: [funlen, dupl, goconst, err113, mnd, maintidx, varnamelen, wrapcheck, exhaustruct_v5, gocognit]
+      # time.Sleep is banned in tests only; production code may need a real delay.
+      - path-except: _test\.go$
+        linters: [forbidigo]
+        text: time\.Sleep
+
+formatters:
+  enable:
+    - gofmt # canonical formatting, plus the rewrite rules below
+    - gofumpt # stricter gofmt: grouped declarations, no stray blank lines
+    - goimports # adds and removes imports, groups local packages last
+    - gci # deterministic import section order
+    - golines # wraps lines longer than the lll limit
+    - swaggo # formats swaggo annotations (only applies if swaggo is ever adopted)
+  settings:
+    gofmt:
+      simplify: true
+      rewrite-rules:
+        - pattern: interface{}
+          replacement: any
+    gofumpt:
+      extra:
+        group-params: true # was extra-rules; renamed in golangci-lint v2.15
+        clothe-returns: true
+      module-path: github.com/tx0tx/template-go
+    goimports:
+      local-prefixes:
+        - github.com/tx0tx/template-go
+    gci:
+      sections:
+        - standard
+        - default
+        - prefix(github.com/tx0tx/template-go)
+      custom-order: true
+    golines:
+      max-len: 140
+      tab-len: 4
+      reformat-tags: false # tagalign owns struct tag layout
+  exclusions:
+    generated: strict

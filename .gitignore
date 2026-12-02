@@ -1,0 +1,9 @@
+/bin/
+/.cover/
+/dist/
+/.codemogger/
+/.cachebro/
+*.test
+*.prof
+*.out
+/tasks/

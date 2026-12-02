@@ -1,0 +1,39 @@
+name: template
+
+# Runs only in tx0tx/template-go (ci.yml guards the call): copies the tree,
+# runs `make init` on the copy and `make ci` on the result, so the template
+# can never ship broken. make init deletes this file.
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  init-and-ci:
+    if: github.repository == 'tx0tx/template-go'
+    name: make init, then make ci
+    runs-on: ubicloud-standard-2
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Generate a scratch repository from the template
+        run: |
+          scratch="$RUNNER_TEMP/scratch"
+          mkdir "$scratch"
+          git ls-files -z | xargs -0 cp --parents -t "$scratch"
+          cd "$scratch"
+          make init NAME=scratch-app MODULE=github.com/example/scratch-app
+          git init --quiet
+          git add --all
+          git -c user.name=ci -c user.email=ci@example.invalid commit --quiet -m "chore: scratch"
+          echo "SCRATCH=$scratch" >> "$GITHUB_ENV"
+      - name: make ci on the scratch repository
+        working-directory: ${{ env.SCRATCH }}
+        run: make ci
