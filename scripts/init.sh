@@ -9,6 +9,7 @@ module="${2:-}"
 fuzz="${3:-}" # 1 adds the nightly fuzz workflow
 old_module="github.com/tx0tx/template-go"
 old_name="template-go"
+old_prefix="TEMPLATE_GO" # environment variable prefix
 
 if [[ ! "$name" =~ ^[a-z][a-z0-9-]*$ ]]; then
 	echo "usage: make init NAME=<repo> [MODULE=github.com/<owner>/<repo>] [FUZZ=1]" >&2
@@ -16,6 +17,7 @@ if [[ ! "$name" =~ ^[a-z][a-z0-9-]*$ ]]; then
 	exit 2
 fi
 module="${module:-github.com/tx0tx/$name}"
+prefix=$(tr 'a-z-' 'A-Z_' <<<"$name") # NAME with hyphens as underscores, upper case
 slug="${module#github.com/}" # owner/repo, as GitHub URLs and badges spell it
 
 cd "$(dirname "$0")/.."
@@ -42,9 +44,9 @@ rm -r optional
 strip_template_only README.md
 
 # Rewrite names in every text file, longest spelling first. -I skips binaries.
-files=$(grep -rIl --exclude-dir=.git --exclude-dir=bin --exclude-dir=.cover --exclude=init.sh -e "$old_name" . || true)
+files=$(grep -rIl --exclude-dir=.git --exclude-dir=bin --exclude-dir=.cover --exclude=init.sh -e "$old_name" -e "$old_prefix" . || true)
 for f in $files; do
-	sed -i.bak -e "s#$old_module#$module#g" -e "s#tx0tx/$old_name#$slug#g" -e "s#$old_name#$name#g" "$f" && rm "$f.bak"
+	sed -i.bak -e "s#$old_module#$module#g" -e "s#tx0tx/$old_name#$slug#g" -e "s#$old_name#$name#g" -e "s#$old_prefix#$prefix#g" "$f" && rm "$f.bak"
 done
 
 git mv "cmd/$old_name" "cmd/$name" 2>/dev/null || mv "cmd/$old_name" "cmd/$name"

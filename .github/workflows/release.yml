@@ -55,5 +55,7 @@ jobs:
       binary-name: template-go
       package: ./cmd/template-go
       tag: ${{ needs.release-please.outputs.tag-name }}
+      # The version command reports the release tag.
+      ldflags: -s -w -X github.com/tx0tx/template-go/internal/version.version=${{ needs.release-please.outputs.tag-name }}
       upload: true
       attest-mode: production # sign only on main, tags and releases
