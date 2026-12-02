@@ -21,6 +21,7 @@ import (
 var (
 	ErrStack      = errors.New("unsupported stack")
 	ErrVisibility = errors.New("choose exactly one of --public and --private")
+	ErrIdentity   = errors.New("git has no author identity")
 )
 
 // Deps are the collaborators the commands need; tests replace them.
@@ -179,6 +180,12 @@ func runNew(ctx context.Context, deps Deps, name string, flags *newFlags) error 
 
 // prepare builds the scaffolded, committed repository in dir.
 func prepare(ctx context.Context, deps Deps, flags *newFlags, opts scaffold.Options, dir string) error {
+	if !flags.dryRun {
+		if err := requireIdentity(ctx, deps, filepath.Dir(dir)); err != nil {
+			return err
+		}
+	}
+
 	if err := fetch(ctx, deps, stacks()[flags.stack], flags.templateDir, dir); err != nil {
 		return err
 	}
@@ -187,10 +194,12 @@ func prepare(ctx context.Context, deps Deps, flags *newFlags, opts scaffold.Opti
 		return fmt.Errorf("scaffold: %w", err)
 	}
 
-	if !flags.dryRun {
-		if _, err := deps.Runner.Run(ctx, dir, nil, "go", "mod", "tidy"); err != nil {
-			return fmt.Errorf("go mod tidy: %w", err)
-		}
+	if flags.dryRun {
+		return nil // prints the tree and the commands; commits, tidies and creates nothing
+	}
+
+	if _, err := deps.Runner.Run(ctx, dir, nil, "go", "mod", "tidy"); err != nil {
+		return fmt.Errorf("go mod tidy: %w", err)
 	}
 
 	return commit(ctx, deps, dir)
@@ -225,11 +234,26 @@ func fetch(ctx context.Context, deps Deps, repo, local, dir string) error {
 	return dropNonSource(dir)
 }
 
-// dropNonSource removes version control and build output from a fresh copy.
+// dropNonSource removes version control, build output and CI leftovers from a fresh copy.
 func dropNonSource(dir string) error {
-	for _, name := range []string{".git", "bin", ".cover"} {
+	for _, name := range scaffold.SkipPaths() {
 		if err := os.RemoveAll(filepath.Join(dir, name)); err != nil {
 			return fmt.Errorf("drop %s: %w", name, err)
+		}
+	}
+
+	return nil
+}
+
+// requireIdentity fails with instructions when git cannot name an author and
+// committer, from the environment or from git config. It never falls back to
+// another identity: the commit is the user's.
+func requireIdentity(ctx context.Context, deps Deps, dir string) error {
+	for _, role := range []string{"GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT"} {
+		if _, err := deps.Runner.Run(ctx, dir, nil, "git", "var", role); err != nil {
+			return fmt.Errorf("%w: run git config --global user.name \"Your Name\" and "+
+				"git config --global user.email you@example.com (or set GIT_AUTHOR_NAME, GIT_AUTHOR_EMAIL, "+
+				"GIT_COMMITTER_NAME and GIT_COMMITTER_EMAIL): %w", ErrIdentity, err)
 		}
 	}
 

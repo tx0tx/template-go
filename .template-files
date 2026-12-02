@@ -9,3 +9,4 @@ internal/ghrepo
 internal/newrepocli
 internal/scaffold
 optional
+internal/gittest
