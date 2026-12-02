@@ -26,20 +26,24 @@ jobs:
       govulncheck-version: v1.10.0 # renovate: datasource=go depName=golang.org/x/vuln
       coverage-min: '85' # COVER_MIN in the Makefile
       go-test-flags: -shuffle=on
+      # feature:connect:begin
+      packages: ./cmd/... ./internal/... # gen/ is generated and has no tests
+      # feature:connect:end
 
   # The Makefile targets the shared workflow has no stage for.
   checks:
-    name: tidy, generate, build
+    name: checks (tidy, generate, build)
     runs-on: ubicloud-standard-2
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0 # apidiff and buf breaking compare with tags and main
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-      - run: make tidy-check generate-check build
+      - run: make checks
 
   actionlint:
     uses: tx0tx/github/.github/workflows/actionlint.yaml@v2
@@ -80,7 +84,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        args: [--public, --private, --public --fuzz]
+        args:
+          - --public
+          - --private
+          - --public --fuzz
+          - --public --kind library
+          - --private --kind service
+          - --public --kind service --connect
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

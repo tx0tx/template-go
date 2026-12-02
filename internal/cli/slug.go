@@ -3,7 +3,6 @@ package cli
 import (
 	"bufio"
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 
@@ -11,9 +10,6 @@ import (
 
 	"github.com/tx0tx/template-go/internal/slug"
 )
-
-// errUsage marks a mistake in how the command was invoked.
-var errUsage = errors.New("usage error")
 
 func newSlugCmd(app *App) *cobra.Command {
 	cmd := &cobra.Command{
@@ -29,6 +25,10 @@ func newSlugCmd(app *App) *cobra.Command {
 	flags.Int("max-length", 0, "cut each slug to at most this many bytes (0 means no limit)")
 	flags.StringSlice("stop-word", nil, "drop this word from every slug; repeatable")
 	flags.Duration("slug-timeout", 0, "stop after this long (0 means no limit)")
+
+	bindKey(flags, "max-length", "slug.max_length")
+	bindKey(flags, "stop-word", "slug.stop_words")
+	bindKey(flags, "slug-timeout", "slug.timeout")
 
 	return cmd
 }

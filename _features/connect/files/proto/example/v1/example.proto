@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+package example.v1;
+
+option go_package = "github.com/tx0tx/template-go/gen/example/v1;examplev1";
+
+// Item is something the sample service knows about.
+message Item {
+  string id = 1;
+  string name = 2;
+}
+
+message GetRequest {
+  string id = 1;
+}
+
+message GetResponse {
+  Item item = 1;
+}
+
+message ListRequest {
+  // Only items whose name starts with this prefix; empty lists everything.
+  string prefix = 1;
+}
+
+message ListResponse {
+  Item item = 1;
+}
+
+// ItemService is a sample service: one unary RPC and one server-streaming RPC.
+service ItemService {
+  // Get returns one item, or NOT_FOUND.
+  rpc Get(GetRequest) returns (GetResponse);
+
+  // List streams the matching items one at a time and stops when the client
+  // goes away.
+  rpc List(ListRequest) returns (stream ListResponse);
+}

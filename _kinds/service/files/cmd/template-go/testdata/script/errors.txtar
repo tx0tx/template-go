@@ -1,0 +1,24 @@
+# an invalid setting is a usage error naming the key
+env TEMPLATE_GO_LOG_LEVEL=loud
+! exec template-go serve
+stderr 'log.level'
+
+# an invalid duration is refused
+env TEMPLATE_GO_LOG_LEVEL=
+env TEMPLATE_GO_SERVER_READ_TIMEOUT=soon
+! exec template-go serve
+stderr 'configuration'
+
+# a server timeout of zero is refused: every timeout must be set
+env TEMPLATE_GO_SERVER_READ_TIMEOUT=0s
+! exec template-go serve
+stderr 'server.read_timeout'
+
+# a missing config file named on the command line is an error
+env TEMPLATE_GO_SERVER_READ_TIMEOUT=
+! exec template-go --config absent.yaml serve
+stderr 'config'
+
+# an unknown command is an error
+! exec template-go nope
+stderr 'unknown command'

@@ -1,3 +1,6 @@
 * text=auto eol=lf
 go.sum linguist-generated=true
 .codemogger/** linguist-generated=true
+# feature:connect:begin
+gen/** linguist-generated=true
+# feature:connect:end

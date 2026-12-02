@@ -1,0 +1,55 @@
+name: release
+
+# release-please comes from the shared workflow (tx0tx/github, release train
+# @v2). A push to main runs release-please; when that publishes a release, the
+# module zip is attested and attached to it. The conventional commit check
+# runs from ci.yml, under ci-gate.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  release-please:
+    permissions:
+      contents: write # release-please pushes the release branch and tag
+      pull-requests: write # release PRs
+    uses: tx0tx/github/.github/workflows/release-please.yaml@v2
+    with:
+      runs-on: ubicloud-standard-2
+      preset: go
+      check-commits: false # ci.yml's commits job checks them
+      # A Go module must never get moving vN tags: the module proxy would cache them.
+      floating-tags: "false"
+      # The release PR is opened with this GitHub App's token, so its events
+      # start CI on the release PR, which GITHUB_TOKEN's do not. Without the
+      # APP_PRIVATE_KEY secret the shared workflow warns and falls back to
+      # GITHUB_TOKEN: it works, but the release PR gets no CI.
+      app-client-id: ${{ vars.APP_CLIENT_ID }}
+    secrets:
+      app-private-key: ${{ secrets.APP_PRIVATE_KEY }}
+
+  # Runs here rather than on the release event: a release created with the
+  # default token does not start other workflows.
+  provenance:
+    needs: release-please
+    if: github.event_name == 'push' && needs.release-please.outputs.release-created == 'true'
+    permissions:
+      contents: write # attach the module zip and its attestations to the release
+      id-token: write # sign with Sigstore
+      attestations: write # store the attestations
+      pull-requests: read # review evidence
+      checks: read
+      statuses: read
+    uses: tx0tx/github/.github/workflows/go-module-provenance.yaml@v2
+    with:
+      runs-on: ubicloud-standard-2
+      tag: ${{ needs.release-please.outputs.tag-name }}

@@ -26,6 +26,7 @@ go.mod
 go.sum
 internal/cli/cli.go
 internal/cli/cli_test.go
+internal/cli/commands.go
 internal/cli/pipeline.go
 internal/cli/pipeline_internal_test.go
 internal/cli/slug.go

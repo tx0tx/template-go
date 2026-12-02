@@ -7,5 +7,7 @@ cmd/newrepo
 internal/ghrepo
 internal/newrepocli
 internal/scaffold
+_features
+_kinds
 optional
 internal/gittest
