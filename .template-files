@@ -4,7 +4,6 @@
 .template-files
 .github/workflows/template.yml
 cmd/newrepo
-internal/golden
 internal/ghrepo
 internal/newrepocli
 internal/scaffold
