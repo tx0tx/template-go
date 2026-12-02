@@ -236,7 +236,7 @@ func ciJobs(workflow []byte) []byte {
 	return []byte(strings.Join(out, "\n") + "\n")
 }
 
-func TestApplyInTheWorkingDirectory(t *testing.T) { //nolint:paralleltest // changes the working directory
+func TestApplyInTheWorkingDirectory(t *testing.T) {
 	root := copyTemplate(t)
 	t.Chdir(root)
 
