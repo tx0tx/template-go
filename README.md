@@ -24,7 +24,7 @@ installed into `./bin`.
 ## Using this template
 
 1. On GitHub choose **Use this template**, then **Create a new repository** under `tx0tx`.
-2. Clone it and run `make init NAME=<repo>`. Pass `MODULE=github.com/<owner>/<repo>` when the module
+2. Clone it and run `make init NAME=<repo>`; add `FUZZ=1` for the nightly fuzz workflow (off by default; fuzz tests still run their seed corpus under `make test`). Pass `MODULE=github.com/<owner>/<repo>` when the module
    path is not `github.com/tx0tx/<repo>`. It renames the module, `cmd/` directory, badges, NOTICE and
    release workflow, drops the template-only parts of the CI workflows, then deletes itself.
 3. Run `make ci`, edit the README hook line, and open a pull request.

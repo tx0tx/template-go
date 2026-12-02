@@ -29,7 +29,7 @@ jobs:
           mkdir "$scratch"
           git ls-files -z | xargs -0 cp --parents -t "$scratch"
           cd "$scratch"
-          make init NAME=scratch-app MODULE=github.com/example/scratch-app
+          make init NAME=scratch-app MODULE=github.com/example/scratch-app FUZZ=1
           git init --quiet
           git add --all
           git -c user.name=ci -c user.email=ci@example.invalid commit --quiet -m "chore: scratch"
