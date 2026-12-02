@@ -313,6 +313,7 @@ linters:
           allow:
             - $gostd
             - github.com/tx0tx
+            - github.com/tx0tx/template-go # this module; the scaffolder renames it
             - github.com/spf13/cobra
             - github.com/spf13/viper
             - github.com/go-viper/mapstructure/v2
@@ -502,13 +503,13 @@ formatters:
       module-path: github.com/tx0tx/template-go
     goimports:
       local-prefixes:
-        - github.com/tx0tx
+        - github.com/tx0tx/template-go
     gci:
-      # Three import groups: standard library, third party, then the org.
+      # Three import groups: standard library, third party, then this module.
       sections:
         - standard
         - default
-        - prefix(github.com/tx0tx)
+        - prefix(github.com/tx0tx/template-go)
       custom-order: true
     golines:
       max-len: 140

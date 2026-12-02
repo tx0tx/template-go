@@ -38,6 +38,9 @@ internal/cli/version.go
 internal/config/config.go
 internal/config/config_test.go
 internal/config/load.go
+internal/golden/golden.go
+internal/golden/golden_test.go
+internal/golden/testdata/golden/hello.txt
 internal/logging/logging.go
 internal/logging/logging_test.go
 internal/slug/doc.go
