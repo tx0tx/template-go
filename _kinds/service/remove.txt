@@ -1,0 +1,10 @@
+# The service has no slug command: it serves HTTP instead.
+internal/slug
+internal/cli/slug.go
+internal/cli/pipeline.go
+internal/cli/pipeline_internal_test.go
+internal/cli/cli_test.go
+internal/cli/testdata
+cmd/template-go/testdata/script
+cmd/template-go/integration_test.go
+internal/golden

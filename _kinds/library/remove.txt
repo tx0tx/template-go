@@ -1,0 +1,3 @@
+# The library kind has no program and no internal code: the package lives in pkg/.
+cmd
+internal

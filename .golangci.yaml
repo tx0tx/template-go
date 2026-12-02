@@ -251,6 +251,7 @@ linters:
       ignore-package-globs:
         - github.com/tx0tx/template-go # our own packages already add context
         - github.com/tx0tx/template-go/*
+        - connectrpc.com/connect # connect.NewError carries the error code the client reads
 
     # --- Correctness ---
     exhaustive:
@@ -261,6 +262,7 @@ linters:
         - github\.com/tx0tx/template-go(/.+)?\.Config$
       ignore-patterns:
         - .*cobra\.Command$ # cobra commands are built from a few fields on purpose
+        - .*net/http\.Server$ # an http.Server is configured by its timeouts and handler only
     nilnil:
       detect-opposite: true
     unparam:
@@ -316,9 +318,14 @@ linters:
             - github.com/tx0tx/template-go # this module; the scaffolder renames it
             - github.com/spf13/cobra
             - github.com/spf13/viper
+            - github.com/spf13/pflag
             - github.com/go-viper/mapstructure/v2
             - golang.org/x/sync
             - github.com/rogpeppe/go-internal/testscript
+            - go.opentelemetry.io
+            - github.com/testcontainers/testcontainers-go
+            - connectrpc.com/connect
+            - google.golang.org/protobuf
         everywhere:
           list-mode: lax
           files: [$all]
@@ -349,7 +356,7 @@ linters:
       # that exist to be implemented and consumed elsewhere.
       enable: [identical, opaque]
     ireturn:
-      allow: [anon, error, empty, stdlib, generic]
+      allow: [anon, error, empty, stdlib, generic, "go\\.opentelemetry\\.io/otel/.*"]
 
     # --- Naming ---
     importas:

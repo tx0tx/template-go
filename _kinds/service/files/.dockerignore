@@ -1,0 +1,10 @@
+.git
+.github
+.cover
+.bench
+bin
+**/*_test.go
+**/testdata
+docs
+tasks
+*.md

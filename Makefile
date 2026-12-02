@@ -4,7 +4,8 @@ SHELL := /usr/bin/env bash
 .SHELLFLAGS := -euo pipefail -c
 .DEFAULT_GOAL := help
 
-MODULE := github.com/tx0tx/template-go
+# The Go module path (not the MODULE variable of make init).
+MODULE_PATH := github.com/tx0tx/template-go
 # The binaries `make build` produces: one per directory under cmd/.
 CMDS := $(notdir $(wildcard cmd/*))
 
@@ -38,10 +39,32 @@ COVER_MIN ?= 85
 # Reported by the version command; the release workflow injects the release tag.
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 COMMIT ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
-LDFLAGS := -X $(MODULE)/internal/version.version=$(VERSION) -X $(MODULE)/internal/version.commit=$(COMMIT)
+LDFLAGS := -X $(MODULE_PATH)/internal/version.version=$(VERSION) -X $(MODULE_PATH)/internal/version.commit=$(COMMIT)
 
 # Packages to test, lint or cover: `make test PKG=./internal/slug/...`.
-PKG ?= ./...
+PKG ?= $(PKG_DEFAULT)
+
+# What the layout adds, found by looking at the tree: the packages to test,
+# generators run by make generate, checks for the checks job of ci.yml and
+# make ci, and tools. They are defined before the targets that list them as
+# prerequisites.
+PKG_DEFAULT := ./...
+GENERATE_DEPS :=
+CI_EXTRA :=
+TOOLS_EXTRA =
+# Exported packages under pkg/ get an API compatibility check against the last release.
+ifneq ($(wildcard pkg),)
+CI_EXTRA += apidiff
+TOOLS_EXTRA += $(APIDIFF)
+endif
+# A buf.yaml means protobuf: generate, lint and break-check it. The generated
+# code in gen/ has no tests and is not ours to cover, so leave it out of the default packages.
+ifneq ($(wildcard buf.yaml),)
+PKG_DEFAULT := $(foreach dir,cmd internal pkg,$(if $(wildcard $(dir)),./$(dir)/...))
+GENERATE_DEPS += buf-generate
+CI_EXTRA += proto-lint proto-breaking
+TOOLS_EXTRA += $(BUF)
+endif
 
 FUZZ_TIME ?= 10s
 # -shuffle and -count=1 turn off Go's test cache.
@@ -70,14 +93,15 @@ help: ## Show this help.
 # init renames this template into a new repository, then deletes itself, this
 # target and the template-only parts of the CI workflows. See README.md.
 .PHONY: init
-init: ## Rename the template: make init NAME=<repo> [MODULE=...] [VISIBILITY=private] [FUZZ=1].
-	go run ./cmd/newrepo init --name "$(NAME)" $(if $(MODULE),--module "$(MODULE)") $(if $(VISIBILITY),--visibility "$(VISIBILITY)") $(if $(FUZZ),--fuzz)
+init: ## Rename the template: make init NAME=<repo> [MODULE=...] [VISIBILITY=private] [KIND=service] [CONNECT=1] [FUZZ=1].
+	go run ./cmd/newrepo init --name "$(NAME)" $(if $(MODULE),--module "$(MODULE)") $(if $(VISIBILITY),--visibility "$(VISIBILITY)") $(if $(KIND),--kind "$(KIND)") $(if $(CONNECT),--connect) $(if $(FUZZ),--fuzz)
 # template-only:end
 
 ##@ Development
 
 .PHONY: build
-build: ## Compile every binary in cmd/ to bin/.
+build: ## Compile every package, and every binary in cmd/ to bin/.
+	go build ./...
 	@for cmd in $(CMDS); do \
 		echo "go build -o bin/$$cmd ./cmd/$$cmd"; \
 		go build -trimpath -ldflags "$(LDFLAGS)" -o "$(LOCALBIN)/$$cmd" "./cmd/$$cmd"; \
@@ -100,14 +124,14 @@ tidy-check: ## Fail if go.mod or go.sum is not tidy.
 	go mod tidy -diff
 
 .PHONY: generate
-generate: ## Run go generate.
+generate: $(GENERATE_DEPS) ## Run go generate and the code generators of the kind.
 	go generate ./...
 
 .PHONY: generate-check
 generate-check: ## Fail if go generate changes any file (uncommitted work is fine).
 	@state() { { git status --porcelain; git diff; } | cksum; }; \
-	before=$$(state); go generate ./...; after=$$(state); \
-	[ "$$before" = "$$after" ] || { echo "go generate changed files; run make generate and commit"; git status --short; exit 1; }
+	before=$$(state); $(MAKE) --no-print-directory generate; after=$$(state); \
+	[ "$$before" = "$$after" ] || { echo "generating changed files; run make generate and commit"; git status --short; exit 1; }
 
 ##@ Testing
 
@@ -172,11 +196,66 @@ check: tidy-check lint ## Fast checks before a push: tidy, lint, tests.
 hooks: ## Install the git pre-push hook that runs make check.
 	git config core.hooksPath .githooks
 
-# Everything the CI workflow runs. The go job of ci.yml runs lint, cover and
-# vuln through the shared go-ci workflow; its checks job runs tidy-check,
-# generate-check and build. They are the same targets, so green here is green there.
+# What the checks job of ci.yml runs; the go job runs lint, cover and vuln
+# through the shared go-ci workflow. They are the same targets as make ci, so
+# green here is green there.
+.PHONY: checks
+checks: tidy-check generate-check build $(CI_EXTRA) ## The checks job of CI: tidy, generate, build and the kind's extras.
+
+# Everything the CI workflow runs.
 .PHONY: ci
-ci: tidy-check generate-check lint cover vuln build ## Run everything CI runs.
+ci: checks lint cover vuln ## Run everything CI runs.
+
+# apidiff compares the exported API with the latest release tag and fails on an
+# incompatible change that no breaking commit declares.
+# renovate: datasource=go depName=golang.org/x/exp
+COMPAT_VERSION ?= v0.0.0-20261128033645-f63ec7c7eed0
+APIDIFF ?= $(LOCALBIN)/apidiff-$(COMPAT_VERSION)
+
+.PHONY: apidiff
+apidiff: $(APIDIFF) ## Fail on incompatible API changes since the latest release tag.
+	@base=$$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || true); \
+	if [ -z "$$base" ]; then echo "apidiff: no release tag yet; nothing to compare"; exit 0; fi; \
+	work=$$(mktemp -d); \
+	git worktree add --quiet --detach "$$work/base" "$$base" || exit 1; \
+	( cd "$$work/base" && GOWORK=off $(APIDIFF) -m -w "$$work/old.export" "$$(GOWORK=off go list -m)" ) || exit 1; \
+	$(APIDIFF) -m -w "$$work/new.export" $(MODULE_PATH) || exit 1; \
+	changes=$$($(APIDIFF) -m -incompatible "$$work/old.export" "$$work/new.export"); \
+	git worktree remove --force "$$work/base"; \
+	if [ -n "$$changes" ]; then \
+		echo "$$changes"; \
+		if git log --format=%B "$$base..HEAD" | grep -qE '^[a-z]+(\([^)]*\))?!:|^BREAKING CHANGE:'; then \
+			echo "apidiff: incompatible changes since $$base, declared by a breaking commit"; exit 0; \
+		fi; \
+		echo "apidiff: incompatible changes since $$base; mark the commit breaking (type!: or a BREAKING CHANGE: footer) if intended"; exit 1; \
+	fi; \
+	echo "apidiff: no incompatible changes since $$base"
+
+$(APIDIFF): | $(LOCALBIN)
+	$(call go-install-tool,$(APIDIFF),golang.org/x/exp/cmd/apidiff,$(COMPAT_VERSION))
+
+# renovate: datasource=go depName=github.com/bufbuild/buf
+BUF_VERSION ?= v1.75.0
+BUF ?= $(LOCALBIN)/buf-$(BUF_VERSION)
+# The branch protobuf changes are compared with: origin/main in CI, main locally.
+PROTO_BASE ?= $(shell for ref in origin/main main; do git rev-parse --verify -q "$$ref" >/dev/null && echo "$$ref" && break; done)
+
+.PHONY: buf-generate
+buf-generate: $(BUF) ## Generate Go code from proto/ with buf.
+	$(BUF) generate
+
+.PHONY: proto-lint
+proto-lint: $(BUF) ## Lint the protobuf files with buf.
+	$(BUF) lint
+
+.PHONY: proto-breaking
+proto-breaking: $(BUF) ## Fail on a breaking protobuf change against the main branch.
+	@if [ -z "$(PROTO_BASE)" ] || ! git ls-tree -r --name-only "$(PROTO_BASE)" -- proto | grep -q .; then \
+		echo "proto-breaking: nothing on the base branch to compare with"; exit 0; fi; \
+	$(BUF) breaking --against ".git#ref=$(PROTO_BASE)"
+
+$(BUF): | $(LOCALBIN)
+	$(call go-install-tool,$(BUF),github.com/bufbuild/buf/cmd/buf,$(BUF_VERSION))
 
 ##@ Tools
 
@@ -193,7 +272,7 @@ $(GOVULNCHECK): | $(LOCALBIN)
 	$(call go-install-tool,$(GOVULNCHECK),golang.org/x/vuln/cmd/govulncheck,$(GOVULNCHECK_VERSION))
 
 .PHONY: tools
-tools: $(GOLANGCI_LINT) $(GOVULNCHECK) $(BENCHSTAT) ## Install all pinned tools into LOCALBIN.
+tools: $(GOLANGCI_LINT) $(GOVULNCHECK) $(BENCHSTAT) $(TOOLS_EXTRA) ## Install all pinned tools into LOCALBIN.
 
 .PHONY: clean
 clean: ## Remove built binaries, installed tools and coverage output.

@@ -13,17 +13,18 @@ permissions:
 jobs:
   init-and-ci:
     if: github.repository == 'tx0tx/template-go'
-    name: make init, then make ci (${{ matrix.visibility }}${{ matrix.fuzz && ', fuzz' || '' }})
+    name: make init, then make ci (${{ matrix.kind }}, ${{ matrix.visibility }}${{ matrix.fuzz && ', fuzz' || '' }}${{ matrix.connect && ', connect' || '' }})
     runs-on: ubicloud-standard-2
-    timeout-minutes: 20
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         include:
-          - visibility: public
-            fuzz: '1'
-          - visibility: private
-            fuzz: ''
+          - {kind: cli, visibility: public, fuzz: '1', connect: ''}
+          - {kind: cli, visibility: private, fuzz: '', connect: ''}
+          - {kind: library, visibility: public, fuzz: '', connect: ''}
+          - {kind: service, visibility: public, fuzz: '', connect: ''}
+          - {kind: service, visibility: private, fuzz: '', connect: '1'}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,13 +35,15 @@ jobs:
       - name: Generate a scratch repository from the template
         env:
           VISIBILITY: ${{ matrix.visibility }}
+          KIND: ${{ matrix.kind }}
           FUZZ: ${{ matrix.fuzz }}
+          CONNECT: ${{ matrix.connect }}
         run: |
-          scratch="$RUNNER_TEMP/scratch-${VISIBILITY}"
+          scratch="$RUNNER_TEMP/scratch-${KIND}-${VISIBILITY}"
           mkdir "$scratch"
           git ls-files -z | xargs -0 cp --parents -t "$scratch"
           cd "$scratch"
-          make init NAME=scratch-app MODULE=github.com/example/scratch-app VISIBILITY="$VISIBILITY" FUZZ="$FUZZ"
+          make init NAME=scratch-app MODULE=github.com/example/scratch-app VISIBILITY="$VISIBILITY" KIND="$KIND" FUZZ="$FUZZ" CONNECT="$CONNECT"
           git init --quiet
           git add --all
           git -c user.name=ci -c user.email=ci@example.invalid commit --quiet -m "chore: scratch"

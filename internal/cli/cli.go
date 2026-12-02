@@ -10,6 +10,7 @@ import (
 	"log/slog"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
 
 	"github.com/tx0tx/template-go/internal/config"
@@ -23,6 +24,12 @@ const (
 	ExitUsage     = 2
 	ExitInterrupt = 130
 )
+
+// keyAnnotation is the pflag annotation that names the configuration key a flag overrides.
+const keyAnnotation = "config-key"
+
+// errUsage marks a mistake in how a command was invoked.
+var errUsage = errors.New("usage error")
 
 // Streams are the program's standard input and outputs.
 type Streams struct {
@@ -39,15 +46,11 @@ type App struct {
 	Streams Streams
 }
 
-// flagKeys maps a command-line flag to the configuration key it overrides.
-func flagKeys() map[string]string {
-	return map[string]string{
-		"config":       config.KeyConfigFile,
-		"log-level":    "log.level",
-		"log-format":   "log.format",
-		"max-length":   "slug.max_length",
-		"stop-word":    "slug.stop_words",
-		"slug-timeout": "slug.timeout",
+// bindKey records that flag overrides the configuration key. The root command
+// binds every annotated flag of the running command in PersistentPreRunE.
+func bindKey(flags *pflag.FlagSet, flag, key string) {
+	if err := flags.SetAnnotation(flag, keyAnnotation, []string{key}); err != nil {
+		panic(fmt.Sprintf("annotate flag --%s: %v", flag, err)) // a programming error: the flag is not defined
 	}
 }
 
@@ -99,24 +102,34 @@ func NewRootCmd(app *App) *cobra.Command {
 	flags.String("log-level", config.Default().Log.Level, "log level: debug, info, warn or error")
 	flags.String("log-format", config.Default().Log.Format, "log format: text or json")
 
-	root.AddCommand(newVersionCmd(app), newSlugCmd(app))
+	bindKey(flags, "config", config.KeyConfigFile)
+	bindKey(flags, "log-level", "log.level")
+	bindKey(flags, "log-format", "log.format")
+
+	root.AddCommand(subcommands(app)...)
 
 	return root
 }
 
 // configure loads the Config for the command that is about to run.
 func (a *App) configure(cmd *cobra.Command) error {
-	v := viper.New()
+	vpr := viper.New()
 
-	for name, key := range flagKeys() {
-		if flag := cmd.Flags().Lookup(name); flag != nil {
-			if err := v.BindPFlag(key, flag); err != nil {
-				return fmt.Errorf("bind flag --%s: %w", name, err)
+	var bindErr error
+
+	cmd.Flags().VisitAll(func(flag *pflag.Flag) {
+		if keys := flag.Annotations[keyAnnotation]; len(keys) == 1 && bindErr == nil {
+			if err := vpr.BindPFlag(keys[0], flag); err != nil {
+				bindErr = fmt.Errorf("bind flag --%s: %w", flag.Name, err)
 			}
 		}
+	})
+
+	if bindErr != nil {
+		return bindErr
 	}
 
-	cfg, err := config.Load(v)
+	cfg, err := config.Load(vpr)
 	if err != nil {
 		return fmt.Errorf("load configuration: %w", err)
 	}

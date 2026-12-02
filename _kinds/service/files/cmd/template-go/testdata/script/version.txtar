@@ -1,0 +1,7 @@
+# version prints the program name and a version, even with a broken configuration
+exec template-go version
+stdout '^template-go '
+
+env TEMPLATE_GO_LOG_LEVEL=loud
+exec template-go version
+stdout '^template-go '

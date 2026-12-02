@@ -26,6 +26,8 @@ choices that come with it, recorded once so a repository can see what it inherit
   `make ci` runs what CI runs, `make check` is the fast pre-push subset.
 - **CI and release:** the shared reusable workflows in `tx0tx/github` at `@v2`, one required check (`ci-gate`),
   release-please for versions, go-release for attested binaries. CodeQL is not used.
+- **Kinds:** a repository is a `cli`, a `service` or a `library`, chosen when it is generated; the rest of the
+  choices here are shared.
 - **Fuzzing:** native fuzz tests run their seed corpus under `make test`; the nightly fuzz workflow is opt-in.
 
 ## Alternatives considered

@@ -1,0 +1,8 @@
+  push:
+  go:
+  checks:
+  actionlint:
+  commits:
+  dependency-review:
+  ci-gate:
+    needs: [go, checks, actionlint, commits, dependency-review]

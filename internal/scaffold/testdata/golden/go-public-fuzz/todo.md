@@ -1,6 +1,6 @@
 # Tasks
 
-## Where we are (2026-12-02)
+## Where we are (2026-01-02)
 
 - Goal: a new repository generated from the template, green on its first push.
 - Next: replace the README hook line, delete the example `slug` command and `internal/slug`, add the real code.

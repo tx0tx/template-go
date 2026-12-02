@@ -32,13 +32,13 @@ type Deps struct {
 }
 
 type newFlags struct {
-	stack, org, module, description, team, templateDir string
-	public, private, fuzz, dryRun                      bool
+	stack, kind, org, module, description, team, templateDir string
+	public, private, fuzz, dryRun, connect                   bool
 }
 
 type initFlags struct {
-	name, module, visibility, dir string
-	fuzz, noTidy                  bool
+	name, module, visibility, kind, dir string
+	fuzz, noTidy, connect               bool
 }
 
 // stacks maps a --stack value to its template repository. node and proto are
@@ -94,6 +94,8 @@ not exist yet.`,
 
 	set := cmd.Flags()
 	set.StringVar(&flags.stack, "stack", "go", "template stack: go (node and proto are not available yet)")
+	set.StringVar(&flags.kind, "kind", "cli", "what the repository is: cli, service or library")
+	set.BoolVar(&flags.connect, "connect", false, "add ConnectRPC with buf to a service")
 	set.BoolVar(&flags.public, "public", false, "create a public repository")
 	set.BoolVar(&flags.private, "private", false, "create a private repository")
 	set.StringVar(&flags.org, "org", ghrepo.DefaultOrg, "GitHub organization that owns the repository")
@@ -108,13 +110,13 @@ not exist yet.`,
 }
 
 // options validates the flags and returns the scaffold options.
-func (f *newFlags) options(name string) (scaffold.Options, error) {
+func (f *newFlags) options(name string) (*scaffold.Options, error) {
 	if f.public == f.private {
-		return scaffold.Options{}, ErrVisibility
+		return nil, ErrVisibility
 	}
 
 	if repo, known := stacks()[f.stack]; !known || repo == "" {
-		return scaffold.Options{}, fmt.Errorf("%w %q: available: go (node and proto are planned)", ErrStack, f.stack)
+		return nil, fmt.Errorf("%w %q: available: go (node and proto are planned)", ErrStack, f.stack)
 	}
 
 	vis := scaffold.Public
@@ -127,9 +129,17 @@ func (f *newFlags) options(name string) (scaffold.Options, error) {
 		module = "github.com/" + f.org + "/" + name
 	}
 
-	opts, err := scaffold.Options{Name: name, Module: module, Visibility: vis, Fuzz: f.fuzz, Date: ""}.Normalize()
-	if err != nil {
-		return scaffold.Options{}, fmt.Errorf("options: %w", err)
+	opts := &scaffold.Options{
+		Name:       name,
+		Module:     module,
+		Visibility: vis,
+		Kind:       scaffold.Kind(f.kind),
+		Connect:    f.connect,
+		Fuzz:       f.fuzz,
+		Date:       "",
+	}
+	if err := opts.Normalize(); err != nil {
+		return nil, fmt.Errorf("options: %w", err)
 	}
 
 	return opts, nil
@@ -179,7 +189,7 @@ func runNew(ctx context.Context, deps Deps, name string, flags *newFlags) error 
 }
 
 // prepare builds the scaffolded, committed repository in dir.
-func prepare(ctx context.Context, deps Deps, flags *newFlags, opts scaffold.Options, dir string) error {
+func prepare(ctx context.Context, deps Deps, flags *newFlags, opts *scaffold.Options, dir string) error {
 	if !flags.dryRun {
 		if err := requireIdentity(ctx, deps, filepath.Dir(dir)); err != nil {
 			return err
@@ -190,7 +200,8 @@ func prepare(ctx context.Context, deps Deps, flags *newFlags, opts scaffold.Opti
 		return err
 	}
 
-	if err := scaffold.Apply(dir, opts); err != nil {
+	post, err := scaffold.Apply(dir, opts)
+	if err != nil {
 		return fmt.Errorf("scaffold: %w", err)
 	}
 
@@ -198,11 +209,22 @@ func prepare(ctx context.Context, deps Deps, flags *newFlags, opts scaffold.Opti
 		return nil // prints the tree and the commands; commits, tidies and creates nothing
 	}
 
-	if _, err := deps.Runner.Run(ctx, dir, nil, "go", "mod", "tidy"); err != nil {
-		return fmt.Errorf("go mod tidy: %w", err)
+	if err := runPostInit(ctx, deps, dir, post); err != nil {
+		return err
 	}
 
 	return commit(ctx, deps, dir)
+}
+
+// runPostInit runs the commands scaffolding asked for, in dir.
+func runPostInit(ctx context.Context, deps Deps, dir string, cmds [][]string) error {
+	for _, argv := range cmds {
+		if _, err := deps.Runner.Run(ctx, dir, nil, argv[0], argv[1:]...); err != nil {
+			return fmt.Errorf("%s: %w", strings.Join(argv, " "), err)
+		}
+	}
+
+	return nil
 }
 
 // fetch puts a checkout of the template in dir: a copy of local, or a shallow
@@ -308,6 +330,8 @@ func newInitCmd(deps Deps) *cobra.Command {
 	set.StringVar(&flags.name, "name", "", "repository and binary name (required)")
 	set.StringVar(&flags.module, "module", "", "Go module path (default github.com/tx0tx/<name>)")
 	set.StringVar(&flags.visibility, "visibility", "public", "public or private")
+	set.StringVar(&flags.kind, "kind", "cli", "what the repository is: cli, service or library")
+	set.BoolVar(&flags.connect, "connect", false, "add ConnectRPC with buf to a service")
 	set.StringVar(&flags.dir, "dir", ".", "template checkout to initialize")
 	set.BoolVar(&flags.fuzz, "fuzz", false, "add the nightly fuzz workflow")
 	set.BoolVar(&flags.noTidy, "no-tidy", false, "skip go mod tidy")
@@ -316,20 +340,22 @@ func newInitCmd(deps Deps) *cobra.Command {
 }
 
 func runInit(ctx context.Context, deps Deps, flags *initFlags) error {
-	opts, err := scaffold.Options{
-		Name: flags.name, Module: flags.module, Visibility: scaffold.Visibility(flags.visibility), Fuzz: flags.fuzz, Date: "",
-	}.Normalize()
-	if err != nil {
+	opts := &scaffold.Options{
+		Name: flags.name, Module: flags.module, Visibility: scaffold.Visibility(flags.visibility), Kind: scaffold.Kind(flags.kind),
+		Connect: flags.connect, Fuzz: flags.fuzz, Date: "",
+	}
+	if err := opts.Normalize(); err != nil {
 		return fmt.Errorf("options: %w", err)
 	}
 
-	if err := scaffold.Apply(flags.dir, opts); err != nil {
+	post, err := scaffold.Apply(flags.dir, opts)
+	if err != nil {
 		return fmt.Errorf("scaffold: %w", err)
 	}
 
 	if !flags.noTidy {
-		if _, err := deps.Runner.Run(ctx, flags.dir, nil, "go", "mod", "tidy"); err != nil {
-			return fmt.Errorf("go mod tidy: %w", err)
+		if err := runPostInit(ctx, deps, flags.dir, post); err != nil {
+			return err
 		}
 	}
 

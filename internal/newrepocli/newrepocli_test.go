@@ -286,3 +286,71 @@ func TestNewPrivateRealRunPrintsTheManualSteps(t *testing.T) {
 		}
 	}
 }
+
+func TestNewServiceWithConnectDryRuns(t *testing.T) {
+	t.Parallel()
+
+	out, rec, err := run(t, "new", "demo", "--public", "--kind", "service", "--connect", "--dry-run", "--template-dir", "../..")
+	if err != nil {
+		t.Fatalf("new: %v", err)
+	}
+
+	for _, want := range []string{"  Dockerfile\n", "  proto/example/v1/example.proto\n", "  buf.yaml\n"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("tree lacks %q", want)
+		}
+	}
+
+	for _, call := range rec.calls {
+		if strings.HasPrefix(call, "gh ") || strings.HasPrefix(call, "make generate") {
+			t.Errorf("a dry run ran %q", call)
+		}
+	}
+}
+
+func TestNewGeneratesBeforeItTidies(t *testing.T) {
+	t.Parallel()
+
+	_, rec, err := run(t, "new", "demo", "--private", "--kind", "service", "--connect", "--template-dir", "../..")
+	if err != nil {
+		t.Fatalf("new: %v", err)
+	}
+
+	index := func(prefix string) int {
+		for i, call := range rec.calls {
+			if strings.HasPrefix(call, prefix) {
+				return i
+			}
+		}
+
+		return -1
+	}
+
+	get, gen, tidy := index("go get connectrpc.com/connect"), index("make generate"), index("go mod tidy")
+	if get < 0 || gen <= get || tidy <= gen {
+		t.Errorf("want go get, make generate, go mod tidy in order, got %v", rec.calls)
+	}
+}
+
+func TestNewRejectsABadKind(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		args []string
+	}{
+		{name: "connect needs the service kind", args: []string{"--kind", "library", "--connect"}},
+		{name: "an unknown kind", args: []string{"--kind", "worker"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			args := append([]string{"new", "demo", "--public", "--template-dir", "../.."}, tt.args...)
+			if _, _, err := run(t, args...); err == nil {
+				t.Errorf("accepted %v", tt.args)
+			}
+		})
+	}
+}

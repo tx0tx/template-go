@@ -14,11 +14,8 @@ import (
 )
 
 // Marker words. A line containing "<word>:begin" starts a block and one
-// containing "<word>:end" ends it, in any comment syntax.
-const (
-	markTemplateOnly = "template-only"
-	markPublicOnly   = "public-only"
-)
+// containing "<word>:end" ends it, in any comment syntax. The words are
+// template-only, public-only, kinds:<kind>[,<kind>...] and feature:<name>.
 
 const (
 	manifestName = ".template-files"
@@ -26,6 +23,7 @@ const (
 	fuzzTarget   = ".github/workflows/fuzz.yml"
 	ciWorkflow   = ".github/workflows/ci.yml"
 	filePerm     = 0o644
+	dirPerm      = 0o755
 )
 
 // blocks is the result of cutBlocks.
@@ -53,44 +51,74 @@ func needsLine() *regexp.Regexp { return regexp.MustCompile(`(?m)^(\s*needs:\s*)
 
 // Apply turns the template checkout in root into the repository opts
 // describes. Run it once on a fresh checkout.
-func Apply(root string, opts Options) error {
-	opts, err := opts.Normalize()
-	if err != nil {
-		return err
+//
+// It returns the commands to run in root afterwards, such as `go mod tidy`.
+func Apply(root string, opts *Options) ([][]string, error) {
+	if err := opts.Normalize(); err != nil {
+		return nil, err
 	}
 
 	if _, err := os.Stat(filepath.Join(root, manifestName)); err != nil {
-		return fmt.Errorf("%s not found: not a template checkout, or already initialized: %w", manifestName, err)
+		return nil, fmt.Errorf("%s not found: not a template checkout, or already initialized: %w", manifestName, err)
 	}
 
-	// applyFuzz comes first: it copies a file that removeTemplateFiles deletes.
+	post := make([][]string, 0, 1)
+
+	// applyFuzz and applyKinds come first: they read files that removeTemplateFiles deletes.
 	steps := []func() error{
 		func() error { return applyFuzz(root, opts.Fuzz) },
+		func() error {
+			cmds, err := applyKinds(root, opts)
+			post = cmds
+
+			return err
+		},
 		func() error { return removeTemplateFiles(root) },
-		func() error { return stripTemplateOnly(root) },
-		func() error { return applyVisibility(root, opts.Visibility) },
+		func() error { return removePublicOnlyFiles(root, opts.Visibility) },
+		func() error { return applyMarkers(root, opts) },
 		func() error { return renameAll(root, opts) },
 		func() error { return stampDate(root, opts.Date) },
 	}
 
 	for _, step := range steps {
 		if err := step(); err != nil {
-			return err
+			return nil, err
 		}
 	}
 
-	return nil
+	return append(post, []string{"go", "mod", "tidy"}), nil
 }
 
-// stripTemplateOnly removes the template-only blocks from every text file, and
-// the names of template-only jobs from the needs lists in the CI workflow.
-func stripTemplateOnly(root string) error {
+// markerWord finds a block-start marker and captures its word.
+func markerWord() *regexp.Regexp {
+	return regexp.MustCompile(`(template-only|public-only|kinds:[a-z,]+|feature:[a-z]+):begin`)
+}
+
+// keepBlock decides whether the block named by a marker word stays.
+func keepBlock(word string, opts *Options) bool {
+	switch {
+	case word == "template-only":
+		return false
+	case word == "public-only":
+		return opts.Visibility == Public
+	case strings.HasPrefix(word, "kinds:"):
+		return slices.Contains(strings.Split(strings.TrimPrefix(word, "kinds:"), ","), string(opts.Kind))
+	case strings.HasPrefix(word, "feature:"):
+		return opts.Features().has(strings.TrimPrefix(word, "feature:"))
+	}
+
+	return false
+}
+
+// applyMarkers resolves every marker block in every text file, and drops the
+// names of removed jobs from the needs lists of the CI workflow.
+func applyMarkers(root string, opts *Options) error {
 	return walkText(root, func(path string, data []byte) []byte {
-		if !bytes.Contains(data, []byte(markTemplateOnly+":begin")) {
+		if !markerWord().Match(data) {
 			return data
 		}
 
-		cut := cutBlocks(data, markTemplateOnly, false)
+		cut := cutBlocks(data, func(word string) bool { return keepBlock(word, opts) })
 		if filepath.ToSlash(rel(root, path)) == ciWorkflow {
 			return dropNeeds(cut.kept, jobNames(cut.removed))
 		}
@@ -99,26 +127,19 @@ func stripTemplateOnly(root string) error {
 	})
 }
 
-// applyVisibility keeps public-only blocks and files for public repositories
-// and removes them for private ones.
-func applyVisibility(root string, vis Visibility) error {
-	keep := vis == Public
+// removePublicOnlyFiles deletes the files only public repositories have.
+func removePublicOnlyFiles(root string, vis Visibility) error {
+	if vis == Public {
+		return nil
+	}
 
-	if !keep {
-		for _, name := range publicOnlyFiles() {
-			if err := os.Remove(filepath.Join(root, name)); err != nil && !os.IsNotExist(err) {
-				return fmt.Errorf("remove %s: %w", name, err)
-			}
+	for _, name := range publicOnlyFiles() {
+		if err := os.Remove(filepath.Join(root, name)); err != nil && !os.IsNotExist(err) {
+			return fmt.Errorf("remove %s: %w", name, err)
 		}
 	}
 
-	return walkText(root, func(_ string, data []byte) []byte {
-		if !bytes.Contains(data, []byte(markPublicOnly+":begin")) {
-			return data
-		}
-
-		return cutBlocks(data, markPublicOnly, keep).kept
-	})
+	return nil
 }
 
 // whereWeAre matches the dated heading of the handoff section in tasks/todo.md.
@@ -207,12 +228,13 @@ func removeTemplateFiles(root string) error {
 
 // renameAll replaces the template's names with the new ones in every text
 // file, longest spelling first, then renames cmd/<template> to cmd/<name>.
-func renameAll(root string, opts Options) error {
+func renameAll(root string, opts *Options) error {
 	replacements := [][2]string{
 		{TemplateModule, opts.Module},
 		{"tx0tx/" + TemplateName, opts.Slug()},
 		{TemplateName, opts.Name},
 		{TemplatePrefix, opts.EnvPrefix()},
+		{TemplatePackage, strings.ReplaceAll(opts.Name, "-", "")},
 	}
 
 	err := walkText(root, func(_ string, data []byte) []byte {
@@ -226,13 +248,39 @@ func renameAll(root string, opts Options) error {
 		return err
 	}
 
-	oldDir := filepath.Join(root, "cmd", TemplateName)
-	if _, err := os.Stat(oldDir); err != nil {
-		return nil //nolint:nilerr // a template without a cmd directory has nothing to rename
+	return renameDirs(root, map[string]string{TemplateName: opts.Name, TemplatePackage: strings.ReplaceAll(opts.Name, "-", "")})
+}
+
+// renameDirs renames every directory whose name is a key of names, deepest
+// first so a parent's rename never invalidates a child's path.
+func renameDirs(root string, names map[string]string) error {
+	var dirs []string
+
+	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+		switch {
+		case err != nil:
+			return err
+		case entry.IsDir() && slices.Contains(SkipPaths(), entry.Name()):
+			return filepath.SkipDir
+		case entry.IsDir() && path != root:
+			if _, ok := names[entry.Name()]; ok {
+				dirs = append(dirs, path)
+			}
+		}
+
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("walk %s: %w", root, err)
 	}
 
-	if err := os.Rename(oldDir, filepath.Join(root, "cmd", opts.Name)); err != nil {
-		return fmt.Errorf("rename cmd/%s: %w", TemplateName, err)
+	slices.Reverse(dirs)
+
+	for _, dir := range dirs {
+		target := filepath.Join(filepath.Dir(dir), names[filepath.Base(dir)])
+		if err := os.Rename(dir, target); err != nil {
+			return fmt.Errorf("rename %s: %w", rel(root, dir), err)
+		}
 	}
 
 	return nil
@@ -287,24 +335,31 @@ func editFile(path string, edit func(path string, data []byte) []byte) error {
 	return nil
 }
 
-// cutBlocks processes the blocks delimited by "<word>:begin" and "<word>:end"
-// lines. With keep false the blocks and their markers are removed; with keep
-// true only the marker lines are removed. It returns the new text and the text
-// of the removed blocks.
-func cutBlocks(data []byte, word string, keep bool) blocks {
+// cutBlocks resolves the marker blocks in data. keep reports whether the block
+// of a marker word stays; a block that stays loses only its marker lines, one
+// that goes is removed whole. It returns the new text and the removed blocks.
+func cutBlocks(data []byte, keep func(word string) bool) blocks {
 	var keptBuf, cutBuf bytes.Buffer
 
-	inside := false
+	pattern := markerWord()
+	word, inside := "", false
 
 	for _, line := range bytes.SplitAfter(data, []byte("\n")) {
-		switch {
-		case bytes.Contains(line, []byte(word+":begin")):
-			inside = true
-		case bytes.Contains(line, []byte(word+":end")):
-			inside = false
-		case inside && keep, !inside:
+		if m := pattern.FindSubmatch(line); m != nil && !inside {
+			word, inside = string(m[1]), true
+
+			continue
+		}
+
+		if inside && bytes.Contains(line, []byte(word+":end")) {
+			word, inside = "", false
+
+			continue
+		}
+
+		if !inside || keep(word) {
 			keptBuf.Write(line)
-		default:
+		} else {
 			cutBuf.Write(line)
 		}
 	}

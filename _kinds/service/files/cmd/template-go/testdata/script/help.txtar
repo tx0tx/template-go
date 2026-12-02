@@ -1,0 +1,10 @@
+# --help lists the commands and the global flags
+exec template-go --help
+stdout 'serve'
+stdout 'version'
+stdout '--log-level'
+! stderr .
+
+exec template-go serve --help
+stdout '--addr'
+stdout '--pprof'

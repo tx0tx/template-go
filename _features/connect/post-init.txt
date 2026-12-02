@@ -1,0 +1,4 @@
+# The generated code is not committed in the template: it is made here, with the
+# protobuf and connect versions that go mod tidy then keeps.
+go get connectrpc.com/connect google.golang.org/protobuf
+make generate

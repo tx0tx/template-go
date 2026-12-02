@@ -1,0 +1,11 @@
+version: v2
+clean: true
+plugins:
+  # The plugins run from the module's own dependency versions, so the generated
+  # code always matches the runtime in go.mod.
+  - local: [go, run, google.golang.org/protobuf/cmd/protoc-gen-go]
+    out: gen
+    opt: paths=source_relative
+  - local: [go, run, connectrpc.com/connect/cmd/protoc-gen-connect-go]
+    out: gen
+    opt: paths=source_relative
