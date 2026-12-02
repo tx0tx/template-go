@@ -3,6 +3,7 @@ package scaffold
 import (
 	"bufio"
 	"bytes"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -69,6 +70,7 @@ func Apply(root string, opts Options) error {
 		func() error { return stripTemplateOnly(root) },
 		func() error { return applyVisibility(root, opts.Visibility) },
 		func() error { return renameAll(root, opts) },
+		func() error { return stampDate(root, opts.Date) },
 	}
 
 	for _, step := range steps {
@@ -117,6 +119,33 @@ func applyVisibility(root string, vis Visibility) error {
 
 		return cutBlocks(data, markPublicOnly, keep).kept
 	})
+}
+
+// whereWeAre matches the dated heading of the handoff section in tasks/todo.md.
+func whereWeAre() *regexp.Regexp {
+	return regexp.MustCompile(`(?m)^## Where we are \(\d{4}-\d{2}-\d{2}\)`)
+}
+
+// stampDate dates the "Where we are" section of tasks/todo.md.
+func stampDate(root, date string) error {
+	path := filepath.Join(root, "tasks", "todo.md")
+
+	data, err := os.ReadFile(path) //nolint:gosec // fixed name under the checkout
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+
+	if err != nil {
+		return fmt.Errorf("read %s: %w", path, err)
+	}
+
+	out := whereWeAre().ReplaceAll(data, []byte("## Where we are ("+date+")"))
+
+	if err := os.WriteFile(path, out, filePerm); err != nil { //nolint:gosec // fixed name under the checkout
+		return fmt.Errorf("write %s: %w", path, err)
+	}
+
+	return nil
 }
 
 // applyFuzz installs the optional nightly fuzz workflow when asked.

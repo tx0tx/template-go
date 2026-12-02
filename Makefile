@@ -135,6 +135,15 @@ fuzz: ## Run every fuzz target for FUZZ_TIME each.
 vuln: $(GOVULNCHECK) ## Scan dependencies for known vulnerabilities.
 	$(GOVULNCHECK) ./...
 
+# The fast pre-push subset: no race detector, coverage gate or vulnerability scan.
+.PHONY: check
+check: tidy-check lint ## Fast checks before a push: tidy, lint, tests.
+	go test -count=1 $(PKG)
+
+.PHONY: hooks
+hooks: ## Install the git pre-push hook that runs make check.
+	git config core.hooksPath .githooks
+
 # Everything the CI workflow runs. The go job of ci.yml runs lint, cover and
 # vuln through the shared go-ci workflow; its checks job runs tidy-check,
 # generate-check and build. They are the same targets, so green here is green there.

@@ -127,7 +127,7 @@ func (f *newFlags) options(name string) (scaffold.Options, error) {
 		module = "github.com/" + f.org + "/" + name
 	}
 
-	opts, err := scaffold.Options{Name: name, Module: module, Visibility: vis, Fuzz: f.fuzz}.Normalize()
+	opts, err := scaffold.Options{Name: name, Module: module, Visibility: vis, Fuzz: f.fuzz, Date: ""}.Normalize()
 	if err != nil {
 		return scaffold.Options{}, fmt.Errorf("options: %w", err)
 	}
@@ -317,7 +317,7 @@ func newInitCmd(deps Deps) *cobra.Command {
 
 func runInit(ctx context.Context, deps Deps, flags *initFlags) error {
 	opts, err := scaffold.Options{
-		Name: flags.name, Module: flags.module, Visibility: scaffold.Visibility(flags.visibility), Fuzz: flags.fuzz,
+		Name: flags.name, Module: flags.module, Visibility: scaffold.Visibility(flags.visibility), Fuzz: flags.fuzz, Date: "",
 	}.Normalize()
 	if err != nil {
 		return fmt.Errorf("options: %w", err)

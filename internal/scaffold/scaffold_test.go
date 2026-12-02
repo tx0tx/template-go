@@ -103,8 +103,14 @@ func TestApplyGolden(t *testing.T) {
 		name string
 		opts scaffold.Options
 	}{
-		{name: "go-public", opts: scaffold.Options{Name: "demo", Module: "github.com/tx0tx/demo", Visibility: scaffold.Public}},
-		{name: "go-private", opts: scaffold.Options{Name: "demo", Module: "github.com/tx0tx/demo", Visibility: scaffold.Private}},
+		{
+			name: "go-public",
+			opts: scaffold.Options{Name: "demo", Module: "github.com/tx0tx/demo", Visibility: scaffold.Public, Date: "2026-01-02"},
+		},
+		{
+			name: "go-private",
+			opts: scaffold.Options{Name: "demo", Module: "github.com/tx0tx/demo", Visibility: scaffold.Private, Date: "2026-01-02"},
+		},
 		{
 			name: "go-public-fuzz",
 			opts: scaffold.Options{Name: "demo", Module: "github.com/tx0tx/demo", Visibility: scaffold.Public, Fuzz: true},
@@ -122,6 +128,7 @@ func TestApplyGolden(t *testing.T) {
 
 			golden.Assert(t, tt.name+"/tree.txt", tree(t, root))
 			golden.Assert(t, tt.name+"/CODEOWNERS", read(t, root, ".github/CODEOWNERS"))
+			golden.Assert(t, tt.name+"/todo.md", read(t, root, "tasks/todo.md"))
 			golden.Assert(t, tt.name+"/ci-jobs.txt", ciJobs(read(t, root, ".github/workflows/ci.yml")))
 
 			for _, leftover := range []string{"template-go", "TEMPLATE_GO", "template-only", "public-only"} {

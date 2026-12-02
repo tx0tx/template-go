@@ -1,0 +1,14 @@
+{
+  "extraKnownMarketplaces": {
+    "tx0tx": {
+      "source": {
+        "source": "github",
+        "repo": "tx0tx/claude-plugins"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "core@tx0tx": true,
+    "go@tx0tx": true
+  }
+}
