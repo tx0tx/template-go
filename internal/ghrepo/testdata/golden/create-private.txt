@@ -1,0 +1,5 @@
+gh api repos/tx0tx/demo/commits?per_page=1
+gh repo create tx0tx/demo --private --source . --remote origin --push --description A demo
+gh api -X PATCH repos/tx0tx/demo -F delete_branch_on_merge=true -F has_wiki=false -F has_projects=false --silent
+gh api -X PUT repos/tx0tx/demo/actions/permissions -F enabled=true -f allowed_actions=all -F sha_pinning_required=true --silent
+gh api -X PUT orgs/tx0tx/teams/kaixo/repos/tx0tx/demo -f permission=push

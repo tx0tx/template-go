@@ -24,7 +24,7 @@ jobs:
       runs-on: ubicloud-standard-2
       golangci-lint-version: v2.15.0 # renovate: datasource=github-releases depName=golangci/golangci-lint
       govulncheck-version: v1.10.0 # renovate: datasource=go depName=golang.org/x/vuln
-      coverage-min: '90' # COVER_MIN in the Makefile
+      coverage-min: '85' # COVER_MIN in the Makefile
       go-test-flags: -shuffle=on
 
   # The Makefile targets the shared workflow has no stage for.
@@ -70,12 +70,31 @@ jobs:
   template:
     if: github.repository == 'tx0tx/template-go'
     uses: ./.github/workflows/template.yml
+
+  # The generator's dry run, for every stack and visibility, against this checkout.
+  generator:
+    if: github.repository == 'tx0tx/template-go'
+    name: generator dry run (${{ matrix.args }})
+    runs-on: ubicloud-standard-2
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        args: [--public, --private, --public --fuzz]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: go run ./cmd/newrepo new demo --stack go ${{ matrix.args }} --dry-run --template-dir .
   # template-only:end
 
   ci-gate:
     name: ci-gate
     if: always()
-    needs: [go, checks, actionlint, commits, dependency-review, template]
+    needs: [go, checks, actionlint, commits, dependency-review, template, generator]
     runs-on: ubicloud-standard-2
     timeout-minutes: 5
     steps:

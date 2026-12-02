@@ -1,0 +1,11 @@
+# Paths that exist only in tx0tx/template-go. The scaffolder deletes them from
+# every generated repository, then deletes this file. One path per line; a
+# directory removes everything under it.
+.template-files
+.github/workflows/template.yml
+cmd/newrepo
+internal/golden
+internal/ghrepo
+internal/newrepocli
+internal/scaffold
+optional
