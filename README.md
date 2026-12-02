@@ -88,7 +88,8 @@ and grant the team access yourself.
 
 Either way, still needed by hand afterwards:
 
-- The `APP_CLIENT_ID` variable and `APP_PRIVATE_KEY` secret for the release-please GitHub App
-  (without them release PRs are opened with `GITHUB_TOKEN` and get no CI).
+- Nothing for release-please: the workflows use the org-level `ORG_RELEASE_PLEASE_CLIENT_ID` variable and
+  `ORG_RELEASE_PLEASE_PRIVATE_KEY` secret, which every repository can read. A repository outside the org needs
+  its own App.
 - The repository added to the Renovate app installation.
 <!-- template-only:end -->

@@ -280,7 +280,7 @@ func TestNewPrivateRealRunPrintsTheManualSteps(t *testing.T) {
 		t.Fatalf("new: %v", err)
 	}
 
-	for _, want := range []string{"created https://github.com/tx0tx/demo", "APP_PRIVATE_KEY", "needs GitHub Team"} {
+	for _, want := range []string{"created https://github.com/tx0tx/demo", "Renovate", "needs GitHub Team"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output lacks %q:\n%s", want, out)
 		}

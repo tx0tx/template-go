@@ -302,7 +302,6 @@ func commit(ctx context.Context, deps Deps, dir string) error {
 func nextSteps(vis scaffold.Visibility) string {
 	steps := []string{
 		"Still to do by hand:",
-		"  - set the APP_CLIENT_ID variable and APP_PRIVATE_KEY secret for release-please",
 		"  - add the repository to the Renovate app installation",
 	}
 	if vis == scaffold.Private {
